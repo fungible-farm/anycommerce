@@ -42,8 +42,10 @@ FROM nginx:alpine
 # Copy built frontend
 COPY --from=frontend-builder /build/frontend-v3/dist /usr/share/nginx/html
 
-# Copy nginx configuration
-COPY <<EOF /etc/nginx/conf.d/default.conf
+# Copy nginx configuration (official image runs envsubst on /etc/nginx/templates/*.template;
+# only defined env vars are substituted, nginx $vars are left intact)
+ENV BACKEND_URL=http://backend:8080 NGINX_RESOLVER=127.0.0.11
+COPY <<'EOF' /etc/nginx/templates/default.conf.template
 server {
     listen 80;
     server_name _;
@@ -61,15 +63,19 @@ server {
 
     # SPA fallback
     location / {
-        try_files \$uri \$uri/ /index.html;
+        try_files $uri $uri/ /index.html;
     }
 
     # API proxy (configure based on your backend)
     location /jsonapi/ {
-        proxy_pass http://backend:8080/jsonapi/;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        # Variable + resolver: upstream resolved per request, so the image starts
+        # without a reachable backend (static proxy_pass aborts at boot: host not found).
+        resolver ${NGINX_RESOLVER} valid=30s ipv6=off;
+        set $backend_upstream ${BACKEND_URL};
+        proxy_pass $backend_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 
     # Health check
