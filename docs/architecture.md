@@ -21,7 +21,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  rs[wasm-api/src] -->|wasm-pack --target web| pkg[wasm-api/pkg]
+  rs[wasm-api/src] -->|wasm-pack --target bundler (PR #2)| pkg[wasm-api/pkg]
   pkg -->|alias @wasm| vite[vite build]
   vue[frontend-v3/src] --> vite --> dist[dist/] --> nginx[nginx:alpine image]
 ```

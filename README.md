@@ -55,18 +55,16 @@
 
 ⚠️ Scaffold. The Vue3/WASM app is a prototype; the legacy jQuery app (`legacy/`, `app-admin/`) is still the only complete UI.
 
-| Check | Result |
-|---|---|
-| `cargo test` (wasm-api, native) | ❌ 4 pass / 3 fail: `cart`, `dispatch`, `product` tests call `js-sys` on a non-wasm target |
-| `vue-tsc -b` (frontend-v3) | ❌ `@/` and `@wasm/` aliases missing from `tsconfig.app.json` `paths`; `@wasm` pkg must be built first; enum in `src/types/index.ts` violates `erasableSyntaxOnly` |
-| CI | ❌ no `.github/workflows` |
-| Backend | `/jsonapi/` served by legacy Perl [commercerack-backend](https://github.com/fungible-farm/commercerack-backend); Rust port in progress |
-| Payments | Stripe + Google Pay + Apple Pay in progress (Payment Request / Express Checkout); legacy gateways are dropped |
+| Check | `main` @ becc825 | After PR #2 (CI) |
+|---|---|---|
+| `cargo test` (wasm-api) | ❌ 4/7 (`js-sys` on native target) | ✅ 4 native + 3 node (`just test-wasm`) |
+| `vue-tsc -b` (frontend-v3) | ❌ missing `@/`, `@wasm/` paths; enum vs `erasableSyntaxOnly` | ✅ |
+| CI | ❌ none | ✅ `just ci-rust`, `just ci-frontend` |
+| `wasm-api/target/` tracked | ❌ | ✅ untracked |
+| Backend | `/jsonapi/` served by legacy Perl [commercerack-backend](https://github.com/fungible-farm/commercerack-backend); Rust port in progress | |
+| Payments | Stripe + Google Pay + Apple Pay in progress (Express Checkout); legacy gateways dropped | |
 
-Known defects:
-
-- `wasm-api/target/` is committed; it SHOULD be removed from git and ignored.
-- Dockerfile nginx config declares `types { application/wasm wasm; }` inside `server`, which replaces the default MIME map (JS/CSS lose their types). It SHOULD use `include mime.types;` plus the wasm entry.
+Open defect: Dockerfile nginx config declares `types { application/wasm wasm; }` inside `server`, which replaces the default MIME map (JS/CSS lose their types). It SHOULD `include mime.types;` plus the wasm entry.
 
 See [docs/architecture.md](docs/architecture.md) for the frontend ↔ backend contract.
 
