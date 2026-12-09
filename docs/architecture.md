@@ -30,7 +30,7 @@ flowchart LR
 
 ## Backend contract
 
-The frontend MUST speak the legacy batched JSON API until the backend port ships a compatible router.
+The compat contract is what the **legacy** jQuery app (`legacy/model.js`, `legacy/extensions/admin/`) sends. ⚠️ `frontend-v3`'s envelope is a scaffold and is not yet verified wire-compatible; it MUST be tested against the legacy envelope before the backend router is frozen.
 
 Request: `POST /jsonapi/` with an array of `{_cmd, _tag?, ...params}`. Response: matching array, correlated by `_tag` (`datapointer`).
 
