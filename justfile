@@ -18,12 +18,12 @@ install-wasm:
 # Install frontend dependencies
 install-frontend:
     @echo "📦 Installing frontend dependencies..."
-    cd frontend-v3 && npm install
+    cd frontend-v3 && npm ci
 
 # Build WASM module
 build-wasm:
     @echo "🦀 Building Rust/WASM module..."
-    cd wasm-api && wasm-pack build --target web --out-dir pkg
+    cd wasm-api && wasm-pack build --target bundler --out-dir pkg
 
 # Build frontend
 build-frontend: build-wasm
@@ -34,10 +34,30 @@ build-frontend: build-wasm
 build: build-wasm build-frontend
     @echo "✅ Build complete!"
 
-# Run WASM tests
-test-wasm:
-    @echo "🧪 Running Rust/WASM tests..."
+# Run WASM tests (native unit tests + JsValue tests under node)
+test-wasm: test-wasm-native test-wasm-node
+
+# native-target unit tests (pure Rust logic)
+test-wasm-native:
     cd wasm-api && cargo test
+
+# wasm32 tests that touch js_sys/JsValue; needs node + wasm-pack
+test-wasm-node:
+    cd wasm-api && wasm-pack test --node
+
+# Check Rust formatting
+fmt-rust-check:
+    cd wasm-api && cargo fmt --check
+
+# Type-check + build frontend against freshly built WASM pkg
+test-frontend: build-frontend
+
+# 🤓 CI entrypoint: .github/workflows/ci.yml calls these recipes; keep local == CI
+ci-rust: fmt-rust-check lint-rust test-wasm
+
+ci-frontend: install-frontend test-frontend
+
+ci-docker: docker-smoke
 
 # Run frontend in development mode
 dev:
@@ -55,6 +75,23 @@ docker-run: docker-build
     @echo "🐳 Running Docker container..."
     docker run -d -p 8000:80 --name anycommerce-v3 anycommerce-v3:latest
     @echo "✅ Container running at http://localhost:8000"
+
+# Smoke-test the image: index, JS and WASM served with correct content types
+docker-smoke: docker-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docker rm -f anycommerce-smoke >/dev/null 2>&1 || true
+    trap 'docker rm -f anycommerce-smoke >/dev/null' EXIT
+    docker run -d -p 18080:80 --name anycommerce-smoke anycommerce-v3:latest >/dev/null
+    for i in $(seq 1 30); do curl -fs http://127.0.0.1:18080/ >/dev/null && break; sleep 1; done
+    docker ps -q --filter name=anycommerce-smoke | grep -q . || { docker logs anycommerce-smoke; echo "FAIL container exited"; exit 1; }
+    ct() { curl -fsI "http://127.0.0.1:18080$1" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type"{print $2}'; }
+    js=$(docker exec anycommerce-smoke sh -c 'ls /usr/share/nginx/html/assets/*.js | head -1 | xargs basename')
+    wasm=$(docker exec anycommerce-smoke sh -c 'ls /usr/share/nginx/html/assets/*.wasm | head -1 | xargs basename')
+    curl -fs http://127.0.0.1:18080/health | grep -q healthy && echo "PASS /health" || { docker logs anycommerce-smoke; echo "FAIL /health"; exit 1; }
+    ct / | grep -q text/html && echo "PASS / text/html" || { echo "FAIL / text/html"; exit 1; }
+    ct "/assets/$js" | grep -q javascript && echo "PASS $js javascript" || { echo "FAIL $js javascript"; exit 1; }
+    ct "/assets/$wasm" | grep -q application/wasm && echo "PASS $wasm application/wasm" || { echo "FAIL $wasm application/wasm"; exit 1; }
 
 # Stop Docker container
 docker-stop:
@@ -82,7 +119,7 @@ fmt-frontend:
 # Lint Rust code
 lint-rust:
     @echo "🔍 Linting Rust code..."
-    cd wasm-api && cargo clippy -- -D warnings
+    cd wasm-api && cargo clippy --all-targets -- -D warnings
 
 # Run all checks
 check: test-wasm lint-rust

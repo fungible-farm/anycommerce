@@ -1,6 +1,6 @@
-use wasm_bindgen::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use wasm_bindgen::prelude::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CartItem {
@@ -47,6 +47,12 @@ pub struct CartManager {
     carts: HashMap<String, Cart>,
 }
 
+impl Default for CartManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[wasm_bindgen]
 impl CartManager {
     #[wasm_bindgen(constructor)]
@@ -77,7 +83,7 @@ impl CartManager {
 
         self.carts.insert(cart_id.clone(), cart.clone());
 
-        serde_wasm_bindgen::to_value(&cart)
+        crate::utils::to_js(&cart)
             .map_err(|e| JsValue::from_str(&format!("Failed to serialize cart: {}", e)))
     }
 
@@ -99,7 +105,7 @@ impl CartManager {
             .get(cart_id)
             .ok_or_else(|| JsValue::from_str(&format!("Cart {} not found", cart_id)))?;
 
-        serde_wasm_bindgen::to_value(cart)
+        crate::utils::to_js(cart)
             .map_err(|e| JsValue::from_str(&format!("Failed to serialize cart: {}", e)))
     }
 
@@ -188,7 +194,11 @@ impl CartManager {
             .get_mut(cart_id)
             .ok_or_else(|| JsValue::from_str(&format!("Cart {} not found", cart_id)))?;
 
-        let items_total: f64 = cart.items.iter().map(|item| item.price * item.qty as f64).sum();
+        let items_total: f64 = cart
+            .items
+            .iter()
+            .map(|item| item.price * item.qty as f64)
+            .sum();
 
         cart.sum.items_total = items_total;
         cart.sum.balance_due =
@@ -228,11 +238,14 @@ impl CartManager {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 mod tests {
+    // 🤓 these tests build JsValue via serde_wasm_bindgen/js_sys, which panic on native targets;
+    // run with `wasm-pack test --node` (just test-wasm-node).
     use super::*;
+    use wasm_bindgen_test::wasm_bindgen_test;
 
-    #[test]
+    #[wasm_bindgen_test]
     fn test_cart_operations() {
         let mut manager = CartManager::new();
 
@@ -251,7 +264,7 @@ mod tests {
             variations: None,
         };
 
-        let js_item = serde_wasm_bindgen::to_value(&item).unwrap();
+        let js_item = crate::utils::to_js(&item).unwrap();
         manager.add_item(&cart_id, js_item).unwrap();
 
         // Check item count

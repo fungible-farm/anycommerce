@@ -73,8 +73,10 @@ export interface ApiMessage {
   '@TEXT': string;
 }
 
-export enum QueueType {
-  Mutable = 0,
-  Immutable = 1,
-  Passive = 2,
-}
+// erasableSyntaxOnly forbids `enum`; const object + union type is the erasable equivalent.
+export const QueueType = {
+  Mutable: 0,
+  Immutable: 1,
+  Passive: 2,
+} as const;
+export type QueueType = (typeof QueueType)[keyof typeof QueueType];

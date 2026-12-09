@@ -34,11 +34,7 @@ pub fn format_currency(amount: f64, currency: &str) -> String {
 #[wasm_bindgen]
 pub fn parse_currency(value: &str) -> Result<f64, JsValue> {
     // Remove currency symbols and commas
-    let cleaned = value
-        .replace('$', "")
-        .replace('€', "")
-        .replace('£', "")
-        .replace(',', "");
+    let cleaned = value.replace(['$', '€', '£', ','], "");
 
     cleaned
         .trim()
@@ -57,6 +53,15 @@ pub fn generate_id() -> String {
         .as_millis();
 
     format!("{:x}", timestamp)
+}
+
+/// Serialize to a plain JS value: maps become objects (not `Map`), so JS reads `obj['@ITEMS']`
+/// and serde_wasm_bindgen can deserialize it back into structs.
+/// e.g. to_js(&json!({"pid":"X"})) // output: {pid: "X"} (Object, not Map)
+pub fn to_js<T: serde::Serialize + ?Sized>(
+    value: &T,
+) -> Result<JsValue, serde_wasm_bindgen::Error> {
+    value.serialize(&serde_wasm_bindgen::Serializer::json_compatible())
 }
 
 #[cfg(test)]

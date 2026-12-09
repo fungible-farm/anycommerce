@@ -12,7 +12,7 @@ class ApiClient {
 
   private async initQueue() {
     try {
-      const { DispatchQueue, QueueType } = await import('@wasm/anycommerce_wasm');
+      const { DispatchQueue } = await import('@wasm/anycommerce_wasm');
       this.dispatchQueue = new DispatchQueue(this.endpoint);
     } catch (err) {
       console.error('Failed to initialize dispatch queue:', err);

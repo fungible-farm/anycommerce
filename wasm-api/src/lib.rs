@@ -1,17 +1,17 @@
 use wasm_bindgen::prelude::*;
 
+pub mod cart;
 pub mod dispatch;
 pub mod product;
-pub mod cart;
-pub mod validation;
 pub mod utils;
+pub mod validation;
 
 // Re-export main types
+pub use cart::*;
 pub use dispatch::*;
 pub use product::*;
-pub use cart::*;
-pub use validation::*;
 pub use utils::*;
+pub use validation::*;
 
 #[wasm_bindgen(start)]
 pub fn init() {

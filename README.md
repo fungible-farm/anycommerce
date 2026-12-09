@@ -83,7 +83,7 @@ cd ../frontend-v3 && npm install
 just dev
 
 # Or manually:
-cd wasm-api && wasm-pack build --target web --out-dir pkg
+cd wasm-api && wasm-pack build --target bundler --out-dir pkg
 cd ../frontend-v3 && npm run dev
 ```
 
