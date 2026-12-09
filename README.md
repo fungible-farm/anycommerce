@@ -51,6 +51,22 @@
 - Nginx (production server)
 - Just (build automation)
 
+## 🚦 Status (2026-12-09)
+
+⚠️ Scaffold. The Vue3/WASM app is a prototype; the legacy jQuery app (`legacy/`, `app-admin/`) is still the only complete UI.
+
+| Check | `main` @ becc825 | After PR #2 (CI) |
+|---|---|---|
+| `cargo test` (wasm-api) | ❌ 4/7 (`js-sys` on native target) | ✅ 4 native + 3 node (`just test-wasm`) |
+| `vue-tsc -b` (frontend-v3) | ❌ missing `@/`, `@wasm/` paths; enum vs `erasableSyntaxOnly` | ✅ |
+| CI | ❌ none | ✅ `just ci-rust`, `just ci-frontend` |
+| `wasm-api/target/` tracked | ❌ | ✅ untracked |
+| nginx MIME (`.js`, `.wasm`) | ❌ server `types{}` overrode map | ✅ asserted by `just ci-docker` |
+| Backend | `/jsonapi/` served by legacy Perl [commercerack-backend](https://github.com/fungible-farm/commercerack-backend); Rust port in progress | |
+| Payments | Stripe + Google Pay + Apple Pay in progress (Express Checkout); legacy gateways dropped | |
+
+See [docs/architecture.md](docs/architecture.md) for the frontend ↔ backend contract.
+
 ## 🚀 Quick Start
 
 ### Prerequisites
@@ -133,7 +149,9 @@ anycommerce/
 │   │   └── utils/      # Utility functions
 │   ├── Cargo.toml      # Rust dependencies
 │   └── pkg/            # Built WASM output
-├── legacy/             # Original jQuery codebase (reference)
+├── legacy/             # Original jQuery RIA, 201405 (reference; still the working UI)
+├── app-admin/ app-*/   # Legacy admin/app assets served by the jQuery app
+├── docs/               # Architecture + API contract
 ├── Dockerfile          # Multi-stage Docker build
 ├── justfile            # Build automation recipes
 ├── API_MIGRATION_PLAN.md # Detailed migration strategy
@@ -249,7 +267,7 @@ The new frontend maintains 1:1 API compatibility with the legacy backend:
 - `appCartCreate` - Create shopping cart
 - `cartDetail` - Get cart details
 - `cartItemAppend` - Add item to cart
-- `cartItemUpdate` - Update cart item
+- `cartItemUpdate` - Update cart item (exists in backend; not yet called by frontend-v3)
 - `appCategoryList` - List products by category
 - `appPublicSearch` - Search products
 - And more...
@@ -290,7 +308,7 @@ This project uses the b00t methodology. See `.b00t/AGENTS.md` for development gu
 
 ## 📝 License
 
-[Specify your license here]
+MIT, see [license.txt](license.txt).
 
 ## 🔗 Links
 
