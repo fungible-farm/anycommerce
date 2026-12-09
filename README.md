@@ -51,6 +51,25 @@
 - Nginx (production server)
 - Just (build automation)
 
+## 🚦 Status (2026-12-09)
+
+⚠️ Scaffold. The Vue3/WASM app is a prototype; the legacy jQuery app (`legacy/`, `app-admin/`) is still the only complete UI.
+
+| Check | Result |
+|---|---|
+| `cargo test` (wasm-api, native) | ❌ 4 pass / 3 fail: `cart`, `dispatch`, `product` tests call `js-sys` on a non-wasm target |
+| `vue-tsc -b` (frontend-v3) | ❌ `@/` and `@wasm/` aliases missing from `tsconfig.app.json` `paths`; `@wasm` pkg must be built first; enum in `src/types/index.ts` violates `erasableSyntaxOnly` |
+| CI | ❌ no `.github/workflows` |
+| Backend | `/jsonapi/` served by legacy Perl [commercerack-backend](https://github.com/fungible-farm/commercerack-backend); Rust port in progress |
+| Payments | Stripe + Google Pay + Apple Pay in progress (Payment Request / Express Checkout); legacy gateways are dropped |
+
+Known defects:
+
+- `wasm-api/target/` is committed; it SHOULD be removed from git and ignored.
+- Dockerfile nginx config declares `types { application/wasm wasm; }` inside `server`, which replaces the default MIME map (JS/CSS lose their types). It SHOULD use `include mime.types;` plus the wasm entry.
+
+See [docs/architecture.md](docs/architecture.md) for the frontend ↔ backend contract.
+
 ## 🚀 Quick Start
 
 ### Prerequisites
@@ -133,7 +152,9 @@ anycommerce/
 │   │   └── utils/      # Utility functions
 │   ├── Cargo.toml      # Rust dependencies
 │   └── pkg/            # Built WASM output
-├── legacy/             # Original jQuery codebase (reference)
+├── legacy/             # Original jQuery RIA, 201405 (reference; still the working UI)
+├── app-admin/ app-*/   # Legacy admin/app assets served by the jQuery app
+├── docs/               # Architecture + API contract
 ├── Dockerfile          # Multi-stage Docker build
 ├── justfile            # Build automation recipes
 ├── API_MIGRATION_PLAN.md # Detailed migration strategy
@@ -249,7 +270,7 @@ The new frontend maintains 1:1 API compatibility with the legacy backend:
 - `appCartCreate` - Create shopping cart
 - `cartDetail` - Get cart details
 - `cartItemAppend` - Add item to cart
-- `cartItemUpdate` - Update cart item
+- `cartItemUpdate` - Update cart item (exists in backend; not yet called by frontend-v3)
 - `appCategoryList` - List products by category
 - `appPublicSearch` - Search products
 - And more...
@@ -290,7 +311,7 @@ This project uses the b00t methodology. See `.b00t/AGENTS.md` for development gu
 
 ## 📝 License
 
-[Specify your license here]
+MIT, see [license.txt](license.txt).
 
 ## 🔗 Links
 
