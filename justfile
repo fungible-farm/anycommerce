@@ -18,12 +18,12 @@ install-wasm:
 # Install frontend dependencies
 install-frontend:
     @echo "📦 Installing frontend dependencies..."
-    cd frontend-v3 && npm install
+    cd frontend-v3 && npm ci
 
 # Build WASM module
 build-wasm:
     @echo "🦀 Building Rust/WASM module..."
-    cd wasm-api && wasm-pack build --target web --out-dir pkg
+    cd wasm-api && wasm-pack build --target bundler --out-dir pkg
 
 # Build frontend
 build-frontend: build-wasm
@@ -34,10 +34,28 @@ build-frontend: build-wasm
 build: build-wasm build-frontend
     @echo "✅ Build complete!"
 
-# Run WASM tests
-test-wasm:
-    @echo "🧪 Running Rust/WASM tests..."
+# Run WASM tests (native unit tests + JsValue tests under node)
+test-wasm: test-wasm-native test-wasm-node
+
+# native-target unit tests (pure Rust logic)
+test-wasm-native:
     cd wasm-api && cargo test
+
+# wasm32 tests that touch js_sys/JsValue; needs node + wasm-pack
+test-wasm-node:
+    cd wasm-api && wasm-pack test --node
+
+# Check Rust formatting
+fmt-rust-check:
+    cd wasm-api && cargo fmt --check
+
+# Type-check + build frontend against freshly built WASM pkg
+test-frontend: build-frontend
+
+# 🤓 CI entrypoint: .github/workflows/ci.yml calls these recipes; keep local == CI
+ci-rust: fmt-rust-check lint-rust test-wasm
+
+ci-frontend: install-frontend test-frontend
 
 # Run frontend in development mode
 dev:
@@ -82,7 +100,7 @@ fmt-frontend:
 # Lint Rust code
 lint-rust:
     @echo "🔍 Linting Rust code..."
-    cd wasm-api && cargo clippy -- -D warnings
+    cd wasm-api && cargo clippy --all-targets -- -D warnings
 
 # Run all checks
 check: test-wasm lint-rust

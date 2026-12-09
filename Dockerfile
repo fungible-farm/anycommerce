@@ -15,13 +15,13 @@ COPY wasm-api /build/wasm-api
 # Build WASM module
 WORKDIR /build/wasm-api
 RUN rustup target add wasm32-unknown-unknown && \
-    wasm-pack build --target web --out-dir pkg
+    wasm-pack build --target bundler --out-dir pkg
 
 # Stage 2: Build Vue3 frontend
 FROM node:22-alpine AS frontend-builder
 
-# Set working directory
-WORKDIR /build
+# Set working directory (vite alias @wasm -> ../wasm-api/pkg)
+WORKDIR /build/frontend-v3
 
 # Copy package files
 COPY frontend-v3/package*.json ./
@@ -31,7 +31,7 @@ RUN npm ci
 
 # Copy frontend source and WASM output
 COPY frontend-v3 ./
-COPY --from=wasm-builder /build/wasm-api/pkg ./node_modules/@wasm/
+COPY --from=wasm-builder /build/wasm-api/pkg /build/wasm-api/pkg
 
 # Build frontend
 RUN npm run build
@@ -40,7 +40,7 @@ RUN npm run build
 FROM nginx:alpine
 
 # Copy built frontend
-COPY --from=frontend-builder /build/dist /usr/share/nginx/html
+COPY --from=frontend-builder /build/frontend-v3/dist /usr/share/nginx/html
 
 # Copy nginx configuration
 COPY <<EOF /etc/nginx/conf.d/default.conf

@@ -1,6 +1,6 @@
-use wasm_bindgen::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
+use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -74,7 +74,7 @@ impl DispatchQueue {
 
     /// Clear a specific queue (abort)
     pub fn abort(&mut self, queue_type: QueueType) -> usize {
-        let len = match queue_type {
+        match queue_type {
             QueueType::Mutable => {
                 let len = self.mutable_queue.len();
                 self.mutable_queue.clear();
@@ -82,8 +82,7 @@ impl DispatchQueue {
             }
             QueueType::Immutable => 0, // Cannot abort immutable queue
             QueueType::Passive => 0,   // Cannot abort passive queue
-        };
-        len
+        }
     }
 
     /// Get all requests from a queue for batching
@@ -101,7 +100,7 @@ impl DispatchQueue {
             QueueType::Passive => self.passive_queue.drain(..).collect(),
         };
 
-        serde_wasm_bindgen::to_value(&batch)
+        crate::utils::to_js(&batch)
             .map_err(|e| JsValue::from_str(&format!("Failed to serialize batch: {}", e)))
     }
 
@@ -118,11 +117,14 @@ impl DispatchQueue {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 mod tests {
+    // 🤓 these tests build JsValue via serde_wasm_bindgen/js_sys, which panic on native targets;
+    // run with `wasm-pack test --node` (just test-wasm-node).
     use super::*;
+    use wasm_bindgen_test::wasm_bindgen_test;
 
-    #[test]
+    #[wasm_bindgen_test]
     fn test_queue_push_and_length() {
         let mut queue = DispatchQueue::new("/jsonapi/".to_string());
 
@@ -135,7 +137,7 @@ mod tests {
             tag: None,
         };
 
-        let js_request = serde_wasm_bindgen::to_value(&request).unwrap();
+        let js_request = crate::utils::to_js(&request).unwrap();
         queue.push(QueueType::Mutable, js_request).unwrap();
 
         assert_eq!(queue.length(QueueType::Mutable), 1);

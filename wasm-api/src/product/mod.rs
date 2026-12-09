@@ -1,6 +1,6 @@
-use wasm_bindgen::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use wasm_bindgen::prelude::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Variation {
@@ -44,6 +44,12 @@ pub struct Product {
 #[wasm_bindgen]
 pub struct ProductProcessor {
     products: HashMap<String, Product>,
+}
+
+impl Default for ProductProcessor {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[wasm_bindgen]
@@ -114,7 +120,7 @@ impl ProductProcessor {
             .ok_or_else(|| JsValue::from_str(&format!("Product {} not found", pid)))?;
 
         if let Some(inventory_item) = product.inventory.get(sku) {
-            serde_wasm_bindgen::to_value(&inventory_item)
+            crate::utils::to_js(&inventory_item)
                 .map_err(|e| JsValue::from_str(&format!("Failed to serialize inventory: {}", e)))
         } else {
             Err(JsValue::from_str(&format!(
@@ -131,7 +137,7 @@ impl ProductProcessor {
             .get(pid)
             .ok_or_else(|| JsValue::from_str(&format!("Product {} not found", pid)))?;
 
-        serde_wasm_bindgen::to_value(&product.variations)
+        crate::utils::to_js(&product.variations)
             .map_err(|e| JsValue::from_str(&format!("Failed to serialize variations: {}", e)))
     }
 
@@ -146,11 +152,15 @@ impl ProductProcessor {
             .attribs
             .get(attr_name)
             .ok_or_else(|| {
-                JsValue::from_str(&format!("Attribute {} not found for product {}", attr_name, pid))
+                JsValue::from_str(&format!(
+                    "Attribute {} not found for product {}",
+                    attr_name, pid
+                ))
             })
             .and_then(|v| {
-                serde_wasm_bindgen::to_value(v)
-                    .map_err(|e| JsValue::from_str(&format!("Failed to serialize attribute: {}", e)))
+                crate::utils::to_js(v).map_err(|e| {
+                    JsValue::from_str(&format!("Failed to serialize attribute: {}", e))
+                })
             })
     }
 
@@ -189,11 +199,14 @@ impl ProductProcessor {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 mod tests {
+    // 🤓 these tests build JsValue via serde_wasm_bindgen/js_sys, which panic on native targets;
+    // run with `wasm-pack test --node` (just test-wasm-node).
     use super::*;
+    use wasm_bindgen_test::wasm_bindgen_test;
 
-    #[test]
+    #[wasm_bindgen_test]
     fn test_calculate_sku() {
         let mut processor = ProductProcessor::new();
 
@@ -216,11 +229,11 @@ mod tests {
             }
         });
 
-        let js_product = serde_wasm_bindgen::to_value(&product_json).unwrap();
+        let js_product = crate::utils::to_js(&product_json).unwrap();
         processor.load_product(js_product).unwrap();
 
         let selections = serde_json::json!({"02": "00"});
-        let js_selections = serde_wasm_bindgen::to_value(&selections).unwrap();
+        let js_selections = crate::utils::to_js(&selections).unwrap();
 
         let sku = processor.calculate_sku("TEST", js_selections).unwrap();
         assert_eq!(sku, "TEST:00");
