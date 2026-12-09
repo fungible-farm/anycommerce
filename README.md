@@ -61,10 +61,9 @@
 | `vue-tsc -b` (frontend-v3) | ❌ missing `@/`, `@wasm/` paths; enum vs `erasableSyntaxOnly` | ✅ |
 | CI | ❌ none | ✅ `just ci-rust`, `just ci-frontend` |
 | `wasm-api/target/` tracked | ❌ | ✅ untracked |
+| nginx MIME (`.js`, `.wasm`) | ❌ server `types{}` overrode map | ✅ asserted by `just ci-docker` |
 | Backend | `/jsonapi/` served by legacy Perl [commercerack-backend](https://github.com/fungible-farm/commercerack-backend); Rust port in progress | |
 | Payments | Stripe + Google Pay + Apple Pay in progress (Express Checkout); legacy gateways dropped | |
-
-Open defect: Dockerfile nginx config declares `types { application/wasm wasm; }` inside `server`, which replaces the default MIME map (JS/CSS lose their types). It SHOULD `include mime.types;` plus the wasm entry.
 
 See [docs/architecture.md](docs/architecture.md) for the frontend ↔ backend contract.
 
