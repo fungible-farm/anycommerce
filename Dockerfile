@@ -56,10 +56,8 @@ server {
     gzip_min_length 1024;
     gzip_types text/plain text/css text/xml text/javascript application/javascript application/xml+rss application/json application/wasm;
 
-    # WASM MIME type
-    types {
-        application/wasm wasm;
-    }
+    # MIME types: http{} already includes /etc/nginx/mime.types (has application/wasm).
+    # A server-level types{} block would REPLACE that map, serving .js/.css as octet-stream.
 
     # SPA fallback
     location / {

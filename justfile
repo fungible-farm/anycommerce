@@ -57,6 +57,8 @@ ci-rust: fmt-rust-check lint-rust test-wasm
 
 ci-frontend: install-frontend test-frontend
 
+ci-docker: docker-smoke
+
 # Run frontend in development mode
 dev:
     @echo "🚀 Starting development server..."
@@ -73,6 +75,21 @@ docker-run: docker-build
     @echo "🐳 Running Docker container..."
     docker run -d -p 8000:80 --name anycommerce-v3 anycommerce-v3:latest
     @echo "✅ Container running at http://localhost:8000"
+
+# Smoke-test the image: index, JS and WASM served with correct content types
+docker-smoke: docker-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docker rm -f anycommerce-smoke >/dev/null 2>&1 || true
+    trap 'docker rm -f anycommerce-smoke >/dev/null' EXIT
+    docker run -d -p 18080:80 --name anycommerce-smoke anycommerce-v3:latest >/dev/null
+    for i in $(seq 1 30); do curl -fs http://127.0.0.1:18080/ >/dev/null && break; sleep 1; done
+    ct() { curl -fsI "http://127.0.0.1:18080$1" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type"{print $2}'; }
+    js=$(docker exec anycommerce-smoke sh -c 'ls /usr/share/nginx/html/assets/*.js | head -1 | xargs basename')
+    wasm=$(docker exec anycommerce-smoke sh -c 'ls /usr/share/nginx/html/assets/*.wasm | head -1 | xargs basename')
+    ct / | grep -q text/html && echo "PASS / text/html" || { echo "FAIL / text/html"; exit 1; }
+    ct "/assets/$js" | grep -q javascript && echo "PASS $js javascript" || { echo "FAIL $js javascript"; exit 1; }
+    ct "/assets/$wasm" | grep -q application/wasm && echo "PASS $wasm application/wasm" || { echo "FAIL $wasm application/wasm"; exit 1; }
 
 # Stop Docker container
 docker-stop:
