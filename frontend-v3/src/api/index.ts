@@ -1,6 +1,17 @@
 // REST client for the CommerceRack storefront API (/storefront/api/v1).
 // Tenant is selected by X-Shop-Domain (VITE_SHOP_DOMAIN, default "localhost").
-import type { Cart, Collection, Page, Product, ProductQuery } from '@/types';
+import type {
+  Cart,
+  CartPatch,
+  Collection,
+  CollectionDetail,
+  Order,
+  Page,
+  PaymentIntent,
+  Product,
+  ProductQuery,
+  ShippingRate,
+} from '@/types';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -72,9 +83,14 @@ export class ApiClient {
   }
 
   categoryList(): Promise<Collection[]>;
-  categoryList(handle: string): Promise<Collection>;
-  categoryList(handle?: string): Promise<Collection[] | Collection> {
-    return this.request('GET', handle ? `/collections/${seg(handle)}` : '/collections');
+  categoryList(handle: string): Promise<CollectionDetail>;
+  categoryList(handle?: string): Promise<Collection[] | CollectionDetail> {
+    return handle ? this.collectionGet(handle) : this.request('GET', '/collections');
+  }
+
+  /** Collection + first page of its products (`products_next` → `/products?collection=&after=`). */
+  collectionGet(handle: string, limit?: number): Promise<CollectionDetail> {
+    return this.request('GET', `/collections/${seg(handle)}${limit ? `?limit=${limit}` : ''}`);
   }
 
   async publicSearch(query: string): Promise<Product[]> {
@@ -91,6 +107,35 @@ export class ApiClient {
 
   cartItemAppend(cartId: string, variantId: string, quantity: number): Promise<Cart> {
     return this.request('POST', `/carts/${seg(cartId)}/lines`, { variant_id: variantId, quantity });
+  }
+
+  /** Set a line's quantity; 0 removes it. */
+  cartLineSet(cartId: string, variantId: string, quantity: number): Promise<Cart> {
+    return this.request('PATCH', `/carts/${seg(cartId)}/lines/${seg(variantId)}`, { quantity });
+  }
+
+  cartUpdate(cartId: string, patch: CartPatch): Promise<Cart> {
+    return this.request('PATCH', `/carts/${seg(cartId)}`, patch);
+  }
+
+  /** Rates quoting for the cart's lines + shipping address, cheapest first (422 without an address). */
+  shippingRates(cartId: string): Promise<ShippingRate[]> {
+    return this.request('GET', `/carts/${seg(cartId)}/shipping_rates`);
+  }
+
+  /** Place the order (idempotent per cart). */
+  checkout(cartId: string): Promise<Order> {
+    return this.request('POST', `/carts/${seg(cartId)}/checkout`);
+  }
+
+  /** Guest order status: the cart id is the capability. */
+  cartOrder(cartId: string): Promise<Order> {
+    return this.request('GET', `/carts/${seg(cartId)}/order`);
+  }
+
+  /** Stripe PaymentIntent for an order (only when the backend mounts commercerack-payments). */
+  paymentIntent(orderId: string): Promise<PaymentIntent> {
+    return this.request('POST', '/payments/intents', { order_id: orderId });
   }
 }
 

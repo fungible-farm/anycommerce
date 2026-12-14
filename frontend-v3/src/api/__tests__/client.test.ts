@@ -103,4 +103,57 @@ describe('ApiClient (REST storefront)', () => {
     expect(err.status).toBe(502);
     expect(err.code).toBe('http_502');
   });
+
+  it('collectionGet → GET /collections/{h} with embedded products (single call)', async () => {
+    const { fn, calls } = mockFetch(200, { handle: 'dog-gear', products: [{ handle: 'tee' }], products_next: null });
+    const c = await new ApiClient({ fetch: fn }).collectionGet('dog-gear');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('/storefront/api/v1/collections/dog-gear');
+    expect(c.products).toEqual([{ handle: 'tee' }]);
+  });
+
+  it('cartLineSet → PATCH /carts/{id}/lines/{variant} {quantity}', async () => {
+    const { fn, calls } = mockFetch(200, { id: 'c1' });
+    await new ApiClient({ fetch: fn }).cartLineSet('c1', 'v1', 0);
+    expect(calls[0]!.url).toBe('/storefront/api/v1/carts/c1/lines/v1');
+    expect(calls[0]!.init.method).toBe('PATCH');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ quantity: 0 });
+  });
+
+  it('cartUpdate → PATCH /carts/{id} with only the given fields', async () => {
+    const { fn, calls } = mockFetch(200, { id: 'c1' });
+    await new ApiClient({ fetch: fn }).cartUpdate('c1', { email: 'a@b.co' });
+    expect(calls[0]!.init.method).toBe('PATCH');
+    expect(calls[0]!.url).toBe('/storefront/api/v1/carts/c1');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ email: 'a@b.co' });
+  });
+
+  it('shippingRates → GET /carts/{id}/shipping_rates', async () => {
+    const rates = [{ rate_id: 'r1', name: 'Standard', price: { amount_minor: 500, currency: 'USD' } }];
+    const { fn, calls } = mockFetch(200, rates);
+    expect(await new ApiClient({ fetch: fn }).shippingRates('c1')).toEqual(rates);
+    expect(calls[0]!.url).toBe('/storefront/api/v1/carts/c1/shipping_rates');
+  });
+
+  it('checkout → POST /carts/{id}/checkout returns the order', async () => {
+    const { fn, calls } = mockFetch(201, { id: 'o1', number: 1001 });
+    const o = await new ApiClient({ fetch: fn }).checkout('c1');
+    expect(o.number).toBe(1001);
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(calls[0]!.url).toBe('/storefront/api/v1/carts/c1/checkout');
+  });
+
+  it('cartOrder → GET /carts/{id}/order', async () => {
+    const { fn, calls } = mockFetch(200, { id: 'o1' });
+    await new ApiClient({ fetch: fn }).cartOrder('c1');
+    expect(calls[0]!.url).toBe('/storefront/api/v1/carts/c1/order');
+  });
+
+  it('paymentIntent → POST /payments/intents {order_id}', async () => {
+    const { fn, calls } = mockFetch(201, { client_secret: 'pi_1_secret' });
+    const r = await new ApiClient({ fetch: fn }).paymentIntent('o1');
+    expect(r.client_secret).toBe('pi_1_secret');
+    expect(calls[0]!.url).toBe('/storefront/api/v1/payments/intents');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ order_id: 'o1' });
+  });
 });

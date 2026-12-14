@@ -53,6 +53,13 @@ export interface Collection {
   updated_at: string;
 }
 
+export interface CollectionDetail extends Collection {
+  /** First page of the collection's products, in collection order. */
+  products: Product[];
+  /** Cursor for `/products?collection=&after=`; null when there are no more. */
+  products_next: string | null;
+}
+
 export interface Page<T> {
   items: T[];
   next: string | null;
@@ -86,17 +93,90 @@ export interface CartTotals {
   total: Money;
 }
 
+/** Backend `Address` (ISO 3166-1 alpha-2 country). */
+export interface Address {
+  first_name: string;
+  last_name: string;
+  company: string;
+  line1: string;
+  line2: string;
+  city: string;
+  region: string;
+  postal_code: string;
+  country: string;
+  phone: string;
+}
+
 export interface Cart {
   id: string;
   customer_id?: string | null;
   email?: string | null;
   currency: string;
-  shipping_address?: unknown;
+  shipping_address?: Address | null;
+  shipping_rate?: ShippingRate | null;
+  tax_lines?: TaxLine[];
   status?: string;
   lines: CartLine[];
   item_count: number;
   totals: CartTotals;
   updated_at?: string;
+}
+
+export interface CartPatch {
+  email?: string;
+  shipping_address?: Address;
+  shipping_rate_id?: string;
+}
+
+export interface ShippingRate {
+  rate_id: string;
+  name: string;
+  price: Money;
+}
+
+export interface TaxLine {
+  name: string;
+  rate_bps: number;
+  amount: Money;
+}
+
+export interface OrderLine {
+  id: string;
+  variant_id: string | null;
+  product_id: string | null;
+  sku: string | null;
+  title: string;
+  variant_title: string;
+  unit_price: Money;
+  quantity: number;
+  total: Money;
+}
+
+export interface Order {
+  id: string;
+  number: number;
+  email: string;
+  currency: string;
+  subtotal: Money;
+  shipping: Money;
+  tax: Money;
+  discount: Money;
+  total: Money;
+  paid: Money;
+  status: string;
+  financial_status: string;
+  fulfillment_status: string;
+  shipping_address: Address | null;
+  lines: OrderLine[];
+  created_at: string;
+}
+
+export interface PaymentIntent {
+  id: string;
+  stripe_intent_id: string;
+  client_secret: string;
+  amount_minor: number;
+  currency: string;
 }
 
 export interface ApiErrorBody {
