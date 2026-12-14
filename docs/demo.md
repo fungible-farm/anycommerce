@@ -1,0 +1,78 @@
+# 5-minute demo
+
+Vue 3 storefront (UI shell) + Rust/wasm domain core (money, cart rules, address validation, checkout state machine)
+on the Rust CommerceRack API. Synthetic data only (`frontend-v3/e2e/fixtures/catalog.json`).
+
+## Start
+
+```sh
+git clone https://github.com/fungible-farm/commercerack-backend ../commercerack-backend   # or BACKEND_DIR=…
+just demo          # postgres:17 + mailpit + api (migrate, bootstrap) + seed + storefront, prints URLs
+just demo-down     # stop + drop the demo database (just demo-down keep: keep it)
+```
+
+| URL | What |
+|---|---|
+| http://localhost:8000 | storefront (nginx: Vite build, proxies `/storefront`, `/admin`, `/media`, `/webhooks`, `/docs` → api) |
+| http://localhost:8000/docs | Scalar API reference (admin + storefront) |
+| http://localhost:8025 | Mailpit (all outgoing email) |
+| http://localhost:8080 | API directly |
+
+Admin login (synthetic): shop `e2e`, `owner@e2e.test`, `e2e-owner-password`.
+
+Behind a TLS-intercepting proxy, image builds need its CA: put a compose file that adds it to the `setup`,
+`api` and `storefront` builds in `DEMO_COMPOSE_OVERRIDE=/path/override.yaml just demo`.
+
+No Docker? `just demo-native` runs the same backend natively (`e2e-backend`: local Postgres on 127.0.0.1:5432)
+and serves the build with `vite preview` on http://localhost:4173 (API docs on :8080/docs).
+
+## Script (≈5 minutes)
+
+1. **Browse** (30 s). Home → *Dog Gear*. One request (`GET /collections/dog-gear`) returns the collection and its
+   products in admin-set order. Open *Treat Dispenser*, switch Small/Large: prices are integer minor units
+   formatted by the Rust core (`$24.99`), no floats, no `Intl`.
+2. **Search** (30 s). Search `rope` (title), `size` (description, Postgres full-text), `TD-L` (variant SKU).
+3. **Cart rules in wasm** (45 s). On *Treat Dispenser / Large* enter 11 → "Only 10 available"; *Chew Rope / Blue*
+   → "Sold out". These are rejected in the browser by Rust before any request; the API re-checks.
+   Add 2 × *Chew Rope / Red*, change quantity in the cart, note subtotal/total.
+4. **Checkout: contact + address** (60 s). *Checkout* → submit empty: every field error comes back at once from
+   `validateAddress` (Rust). Enter `shopper@example.com`, Ada Lovelace, 1 Main St, Springfield, United States,
+   Illinois, postal `6270` → "Postal code must look like 12345…"; fix to `62701`. Region names/codes and
+   country codes are normalized (ISO 3166) before `PATCH /carts/{id}`.
+5. **Shipping + tax** (45 s). Rates come from `GET /carts/{id}/shipping_rates` for the address: *Standard* $5.00
+   (free over $100), *Express* $15.00. Pick Express → review shows shipping, *IL State Tax* 6.25 % on the
+   subtotal (half-even), total. Change the address to another US state: no IL tax line.
+6. **Place order** (30 s). *Place order* → `POST /carts/{id}/checkout` → confirmation at `/orders/{cartId}`
+   (order number from 1001, lines, totals, *Payment pending* without Stripe). Reload: the URL is stable
+   (the cart id is the guest's capability). The cart badge is back to 0.
+7. **Order email** (15 s). Open Mailpit. The API is configured with `CRK_SMTP_URL=smtp://mailpit:1025`; the
+   order confirmation appears here once the backend's email module is enabled on the backend branch in use.
+8. **Admin API via Scalar** (60 s). http://localhost:8000/docs → `POST /admin/api/v1/auth/login`
+   `{"shop":"e2e","email":"owner@e2e.test","password":"e2e-owner-password"}` → copy `token` → *Authorize*
+   (Bearer). `GET /admin/api/v1/orders` shows the order; `POST /orders/{id}/transactions` records a manual
+   payment (`financial_status` → `paid`), `POST /orders/{id}/fulfill` fulfills it; reload the confirmation page.
+   `GET /shipping_zones`, `/tax_rates` show what the seed created.
+
+## Stripe test mode (optional)
+
+Needs a backend build with `commercerack-payments` mounted (routes `GET/POST /storefront/api/v1/payments/*`,
+`POST /webhooks/stripe`; see the backend's `docs/payments.md`). Without keys, checkout ends at *Payment pending*.
+
+1. Stripe Dashboard → *Test mode* → Developers → API keys: copy `pk_test_…` and `sk_test_…`.
+2. Forward webhooks to the demo (prints a `whsec_…` signing secret):
+   ```sh
+   stripe login
+   stripe listen --forward-to localhost:8000/webhooks/stripe
+   ```
+3. Restart with the keys (the publishable key is baked into the storefront build as
+   `VITE_STRIPE_PUBLISHABLE_KEY`):
+   ```sh
+   export STRIPE_SECRET_KEY=sk_test_… STRIPE_PUBLISHABLE_KEY=pk_test_… STRIPE_WEBHOOK_SECRET=whsec_…
+   just demo
+   ```
+4. Checkout as above; after *Place order* the Payment Element appears. Card `4242 4242 4242 4242`, any future
+   expiry, any CVC, any postal code → *Pay now*. 3-D Secure: `4000 0027 6000 3184`; decline: `4000 0000 0000 0002`.
+5. `stripe listen` shows `payment_intent.succeeded` → `[200]`; the confirmation page and
+   `GET /admin/api/v1/orders/{id}` show `financial_status: paid`.
+
+Never commit keys; use test-mode keys only.
