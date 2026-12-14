@@ -90,7 +90,31 @@ export interface CartTotals {
   discount: Money;
   shipping: Money;
   tax: Money;
+  /** (subtotal − discount) + shipping + tax */
   total: Money;
+  /** Gift card tender checkout will debit (≤ total). */
+  gift_cards?: Money;
+  /** Left to pay by card: total − gift_cards. */
+  due?: Money;
+}
+
+export interface AppliedDiscount {
+  code: string;
+  kind: 'percentage' | 'fixed';
+  /** 0 when not applicable. */
+  amount: Money;
+  applicable: boolean;
+  /** Why it does not apply; null when applicable. */
+  message: string | null;
+}
+
+export interface AppliedGiftCard {
+  id: string;
+  last4: string;
+  balance: Money;
+  /** What checkout will debit from this card. */
+  amount: Money;
+  message: string | null;
 }
 
 /** Backend `Address` (ISO 3166-1 alpha-2 country). */
@@ -115,6 +139,8 @@ export interface Cart {
   shipping_address?: Address | null;
   shipping_rate?: ShippingRate | null;
   tax_lines?: TaxLine[];
+  discount_codes?: AppliedDiscount[];
+  gift_cards?: AppliedGiftCard[];
   status?: string;
   lines: CartLine[];
   item_count: number;

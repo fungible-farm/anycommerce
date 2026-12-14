@@ -1,5 +1,6 @@
 // Seed a bootstrapped shop via the admin API from fixtures/catalog.json (synthetic data only):
-// products, collections, shipping zones + rates, tax rates.
+// products, collections, shipping zones + rates, tax rates, discount codes, gift cards.
+// The last line is a summary for `just demo` (gift card codes are shown once, at issue).
 // Usage: API_URL=http://127.0.0.1:8080 node e2e/seed.ts [fixture.json]   (Node ≥ 22.18 strips types; tsx also works)
 // Waits for /healthz; skips if the fixture's first product already exists (idempotent for the demo).
 import { readFileSync } from 'node:fs';
@@ -66,3 +67,16 @@ for (const t of fx.tax_rates ?? []) {
   await call('POST', '/tax_rates', t);
   console.log(`tax rate ${t.name} ${t.rate_bps}bps`);
 }
+const codes: string[] = [];
+for (const d of fx.discount_codes ?? []) {
+  await call('POST', '/discount_codes', d);
+  console.log(`discount code ${d.code}`);
+  codes.push(`discount ${d.code}`);
+}
+for (const g of fx.gift_cards ?? []) {
+  const card = await call<{ code: string }>('POST', '/gift_cards', g);
+  const amount = `${fx.shop.currency} ${(g.initial_minor / 100).toFixed(2)}`;
+  console.log(`gift card ${card.code} (${amount})`);
+  codes.push(`gift card ${card.code} (${amount})`);
+}
+console.log(`seeded ${fx.products.length} products${codes.map((c) => ` · ${c}`).join('')}`);

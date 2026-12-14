@@ -6,6 +6,7 @@ import type { Step } from '@/lib/core';
 import { useCartStore } from '@/stores/cart';
 import { stripeKey, useCheckoutStore } from '@/stores/checkout';
 import CartTotals from '@/components/Cart/CartTotals.vue';
+import PromoCodes from '@/components/Cart/PromoCodes.vue';
 import ContactForm from '@/components/Checkout/ContactForm.vue';
 import ShippingStep from '@/components/Checkout/ShippingStep.vue';
 import StripePayment from '@/components/Checkout/StripePayment.vue';
@@ -67,13 +68,15 @@ watch(
           <li v-for="l in cart.cart.lines" :key="l.variant_id">{{ l.quantity }} × {{ l.product_title }} — {{ l.variant_title }}
             ({{ formatMoney(l.line_total) }})</li>
         </ul>
+        <PromoCodes />
         <CartTotals :cart="cart.cart" />
         <p v-if="!stripeKey()" class="note" data-testid="payment-note">Payment is collected after the order is placed.</p>
         <button type="button" :disabled="checkout.busy" @click="checkout.placeOrder()">Place order</button>
       </template>
       <template v-else-if="checkout.order">
         <h2>Payment for order #{{ checkout.order.number }}</h2>
-        <p>Total {{ formatMoney(checkout.order.total) }}</p>
+        <p>Total {{ formatMoney(checkout.order.total) }}<template v-if="checkout.order.paid?.amount_minor">
+          · paid by gift card {{ formatMoney(checkout.order.paid) }}</template></p>
         <StripePayment v-if="checkout.clientSecret" :client-secret="checkout.clientSecret" :return-url="returnUrl"
           @paid="checkout.completePayment('paid')" @later="checkout.completePayment('pending')" />
         <button v-else type="button" :disabled="checkout.busy" @click="checkout.startPayment()">Retry payment</button>

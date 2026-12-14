@@ -69,6 +69,7 @@ export const formatMoney = (m: Money): string => call(() => core.formatMoney(m))
 export const moneyToDecimal = (m: Money): string => call(() => core.moneyToDecimal(m));
 export const parseMoney = (s: string, currency: string): Money => call(() => core.parseMoney(s, currency));
 export const addMoney = (a: Money, b: Money): Money => call(() => core.addMoney(a, b));
+export const subtractMoney = (a: Money, b: Money): Money => call(() => core.subtractMoney(a, b));
 export const multiplyMoney = (m: Money, qty: number): Money => call(() => core.multiplyMoney(m, qty));
 export const currencyExponent = (code: string): number => call(() => core.currencyExponent(code));
 

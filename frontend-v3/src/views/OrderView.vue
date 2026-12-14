@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { api, ApiError } from '@/api';
-import { formatMoney } from '@/lib/core';
+import { formatMoney, subtractMoney } from '@/lib/core';
 import { stripeKey, useCheckoutStore } from '@/stores/checkout';
 import type { Order } from '@/types';
 import StripePayment from '@/components/Checkout/StripePayment.vue';
@@ -84,9 +84,16 @@ const paymentLabel = (o: Order) =>
     </table>
     <dl class="totals">
       <dt>Subtotal</dt><dd>{{ formatMoney(order.subtotal) }}</dd>
+      <template v-if="order.discount.amount_minor">
+        <dt>Discount</dt><dd data-testid="order-discount">−{{ formatMoney(order.discount) }}</dd>
+      </template>
       <dt>Shipping</dt><dd data-testid="order-shipping">{{ formatMoney(order.shipping) }}</dd>
       <dt>Tax</dt><dd data-testid="order-tax">{{ formatMoney(order.tax) }}</dd>
       <dt>Total</dt><dd><strong data-testid="order-total">{{ formatMoney(order.total) }}</strong></dd>
+      <template v-if="order.paid.amount_minor">
+        <dt>Paid</dt><dd data-testid="order-paid">−{{ formatMoney(order.paid) }}</dd>
+        <dt>Due</dt><dd><strong data-testid="order-due">{{ formatMoney(subtractMoney(order.total, order.paid)) }}</strong></dd>
+      </template>
     </dl>
     <p v-if="order.shipping_address">Shipping to {{ order.shipping_address.first_name }} {{ order.shipping_address.last_name }},
       {{ order.shipping_address.line1 }}, {{ order.shipping_address.city }} {{ order.shipping_address.region }}

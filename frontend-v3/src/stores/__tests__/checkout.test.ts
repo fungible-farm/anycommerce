@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   cartDetail: vi.fn(),
   cartUpdate: vi.fn(),
   cartLineSet: vi.fn(),
+  cartDiscountApply: vi.fn(),
   shippingRates: vi.fn(),
   checkout: vi.fn(),
   paymentIntent: vi.fn(),
@@ -266,5 +267,27 @@ describe('checkout store (wasm state machine + REST)', () => {
     api.cartLineSet.mockRejectedValue(new ApiError(409, 'conflict', 'only 1 available'));
     await useCartStore().setQuantity('v1', 3).catch(() => undefined);
     expect(s.step).toBe('payment');
+  });
+
+  it('a discount code on the review step keeps the review while the chosen rate still quotes', async () => {
+    const s = await atShipping();
+    await s.selectRate('r1');
+    api.cartDiscountApply.mockResolvedValue({ ...cart(), shipping_rate: rates[0] });
+    await useCartStore().applyDiscount('WELCOME10');
+    expect(s.step).toBe('payment');
+    // …but if the discount moved the cart out of the rate's price band, shipping is chosen again
+    api.cartDiscountApply.mockResolvedValue({ ...cart(), shipping_rate: null });
+    await useCartStore().applyDiscount('BIG50');
+    expect(s.step).toBe('cart');
+  });
+
+  it('gift cards covering the whole order → paid, no PaymentIntent', async () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_123');
+    const s = await atShipping();
+    await s.selectRate('r1');
+    api.checkout.mockResolvedValue({ id: 'o1', number: 1001, financial_status: 'paid' });
+    await s.placeOrder();
+    expect(api.paymentIntent).not.toHaveBeenCalled();
+    expect([s.step, s.state.payment, s.pendingOrder]).toEqual(['done', 'paid', null]);
   });
 });

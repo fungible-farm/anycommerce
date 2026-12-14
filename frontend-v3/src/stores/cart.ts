@@ -42,13 +42,15 @@ export const useCartStore = defineStore('cart', {
       return c;
     },
 
-    /** Run a cart mutation with loading/error bookkeeping; errors are rethrown for the caller. */
-    async mutate(f: () => Promise<Cart>) {
+    /** Run a cart mutation with loading/error bookkeeping; errors are rethrown for the caller.
+     *  `lines`: items changed (an ongoing checkout re-quotes); `promo`: codes changed (re-quote only if the
+     *  chosen rate no longer applies). */
+    async mutate(f: () => Promise<Cart>, change: 'lines' | 'promo' = 'lines') {
       this.loading = true;
       this.error = null;
       try {
         this.cart = await f();
-        useCheckoutStore().cartChanged(); // quoted rates/totals in an ongoing checkout are now stale
+        useCheckoutStore().cartChanged(change, this.cart); // quoted rates in an ongoing checkout may be stale
       } catch (e) {
         this.error = message(e);
         throw e;
@@ -73,6 +75,22 @@ export const useCartStore = defineStore('cart', {
         const c = await this.ensureCart();
         return api.cartLineSet(c.id, variantId, q);
       });
+    },
+
+    async applyDiscount(code: string) {
+      await this.mutate(async () => api.cartDiscountApply((await this.ensureCart()).id, code.trim()), 'promo');
+    },
+
+    async removeDiscount(code: string) {
+      await this.mutate(async () => api.cartDiscountRemove((await this.ensureCart()).id, code), 'promo');
+    },
+
+    async applyGiftCard(code: string) {
+      await this.mutate(async () => api.cartGiftCardApply((await this.ensureCart()).id, code.trim()), 'promo');
+    },
+
+    async removeGiftCard(id: string) {
+      await this.mutate(async () => api.cartGiftCardRemove((await this.ensureCart()).id, id), 'promo');
     },
 
     /** Drop the local cart (it was checked out, or the server forgot it). */

@@ -3,6 +3,7 @@ import { useCartStore } from '@/stores/cart';
 import { formatMoney } from '@/lib/core';
 import type { CartLine } from '@/types';
 import CartTotals from './CartTotals.vue';
+import PromoCodes from './PromoCodes.vue';
 
 const cart = useCartStore();
 
@@ -39,6 +40,7 @@ async function setQty(l: CartLine, ev: Event) {
         </tbody>
       </table>
       <p v-if="cart.error" class="error" role="alert">{{ cart.error }}</p>
+      <PromoCodes />
       <CartTotals :cart="cart.cart" />
       <RouterLink :to="{ name: 'checkout' }" class="button" data-testid="checkout-link">Checkout</RouterLink>
     </div>

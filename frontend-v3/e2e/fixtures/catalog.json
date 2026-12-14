@@ -139,5 +139,18 @@
       "name": "IL State Tax",
       "shipping_taxable": false
     }
+  ],
+  "discount_codes": [
+    {
+      "code": "WELCOME10",
+      "kind": "percentage",
+      "value": 1000
+    }
+  ],
+  "gift_cards": [
+    {
+      "initial_minor": 2000,
+      "note": "demo gift card (synthetic)"
+    }
   ]
 }

@@ -12,7 +12,7 @@ import {
   type PaymentStatus,
   type Step,
 } from '@/lib/core';
-import type { Address, Order, ShippingRate } from '@/types';
+import type { Address, Cart, Order, ShippingRate } from '@/types';
 import { useCartStore } from './cart';
 
 export const stripeKey = (): string => import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ?? '';
@@ -92,9 +92,12 @@ export const useCheckoutStore = defineStore('checkout', {
     },
 
     /** The cart was edited: an ongoing checkout (past cart, no order yet) goes back through contact/shipping
-     *  so rates and totals are quoted again. Edits outside checkout or to a new cart after an order are not events. */
-    cartChanged() {
+     *  so rates and totals are quoted again. Edits outside checkout or to a new cart after an order are not events.
+     *  Discount/gift card changes keep the checkout unless the chosen rate stopped quoting (price-band rates). */
+    cartChanged(change: 'lines' | 'promo' = 'lines', cart: Cart | null = null) {
       if (this.state.step === 'cart' || this.state.order_id) return;
+      const rate = this.state.shipping_rate_id;
+      if (change === 'promo' && (!rate || cart?.shipping_rate?.rate_id === rate)) return;
       this.apply({ type: 'cart_changed' });
       this.rates = [];
     },
@@ -151,6 +154,7 @@ export const useCheckoutStore = defineStore('checkout', {
     async startPayment() {
       if (!this.order) return;
       const orderId = this.order.id;
+      if (this.order.financial_status === 'paid') return this.completePayment('paid'); // gift cards covered it
       if (!stripeKey()) return this.completePayment('pending');
       let pending = false;
       await this.remote(async () => {

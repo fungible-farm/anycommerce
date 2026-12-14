@@ -297,3 +297,50 @@ test('editing the cart mid-checkout sends the shopper back through shipping; an 
   await expect(page.getByRole('button', { name: 'Place order' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/cart$/);
 });
+
+test('discount code and gift card: on-screen totals add up in cart, review and order', async ({ page }) => {
+  const admin = `${process.env.API_URL ?? 'http://127.0.0.1:8080'}/admin/api/v1`;
+  const { token } = await (
+    await page.request.post(`${admin}/auth/login`, {
+      data: { shop: fx.shop.handle, email: fx.owner.email, password: fx.owner.password },
+    })
+  ).json();
+  const card = await (
+    await page.request.post(`${admin}/gift_cards`, {
+      headers: { authorization: `Bearer ${token}` },
+      data: { initial_minor: 1000, note: 'e2e' },
+    })
+  ).json();
+
+  await addToCart(page, rope.handle, 4);
+  const subtotal = red.price_minor * 4;
+  const discount = Math.floor((subtotal * fx.discount_codes[0].value) / 10000);
+  await page.getByTestId('discount-input').fill('nope');
+  await page.getByRole('button', { name: 'Apply code' }).click();
+  await expect(page.getByTestId('discount-error')).toBeVisible();
+  await page.getByTestId('discount-input').fill(fx.discount_codes[0].code.toLowerCase());
+  await page.getByRole('button', { name: 'Apply code' }).click();
+  await expect(page.getByTestId('applied-discount')).toContainText(fx.discount_codes[0].code);
+  await expect(page.getByTestId('cart-discount')).toHaveText(`−${usd(discount)}`);
+  await expect(page.getByTestId('cart-total')).toHaveText(usd(subtotal - discount));
+
+  await toReview(page);
+  const review = page.getByTestId('review');
+  const shipping = subtotal - discount >= standard.free_over_minor ? 0 : standard.price_minor;
+  const tax = Math.round(((subtotal - discount) * ilTax.rate_bps) / 10000);
+  const total = subtotal - discount + shipping + tax;
+  await expect(review.getByTestId('cart-discount')).toHaveText(`−${usd(discount)}`);
+  await expect(review.getByTestId('cart-total')).toHaveText(usd(total));
+  await review.getByTestId('gift-card-input').fill(card.code);
+  await review.getByRole('button', { name: 'Apply gift card' }).click();
+  await expect(review.getByTestId('applied-gift-card')).toContainText(card.last4);
+  await expect(review.getByTestId('cart-gift-cards')).toHaveText(`−${usd(1000)}`);
+  await expect(review.getByTestId('cart-due')).toHaveText(usd(total - 1000));
+
+  await page.getByRole('button', { name: 'Place order' }).click();
+  const conf = page.getByTestId('order-confirmation');
+  await expect(conf.getByTestId('order-discount')).toHaveText(`−${usd(discount)}`);
+  await expect(conf.getByTestId('order-total')).toHaveText(usd(total));
+  await expect(conf.getByTestId('order-paid')).toHaveText(`−${usd(1000)}`);
+  await expect(conf.getByTestId('order-due')).toHaveText(usd(total - 1000));
+});

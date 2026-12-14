@@ -114,6 +114,24 @@ export class ApiClient {
     return this.request('PATCH', `/carts/${seg(cartId)}/lines/${seg(variantId)}`, { quantity });
   }
 
+  /** Apply a discount code (one per cart, replaces; case-insensitive). 422 with the reason if it does not apply. */
+  cartDiscountApply(cartId: string, code: string): Promise<Cart> {
+    return this.request('POST', `/carts/${seg(cartId)}/discount_codes`, { code });
+  }
+
+  cartDiscountRemove(cartId: string, code: string): Promise<Cart> {
+    return this.request('DELETE', `/carts/${seg(cartId)}/discount_codes/${seg(code)}`);
+  }
+
+  /** Apply a gift card by code (tender: reduces `totals.due`, debited at checkout). 422 if unknown/empty. */
+  cartGiftCardApply(cartId: string, code: string): Promise<Cart> {
+    return this.request('POST', `/carts/${seg(cartId)}/gift_cards`, { code });
+  }
+
+  cartGiftCardRemove(cartId: string, giftCardId: string): Promise<Cart> {
+    return this.request('DELETE', `/carts/${seg(cartId)}/gift_cards/${seg(giftCardId)}`);
+  }
+
   cartUpdate(cartId: string, patch: CartPatch): Promise<Cart> {
     return this.request('PATCH', `/carts/${seg(cartId)}`, patch);
   }

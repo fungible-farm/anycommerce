@@ -156,4 +156,27 @@ describe('ApiClient (REST storefront)', () => {
     expect(calls[0]!.url).toBe('/storefront/api/v1/payments/intents');
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ order_id: 'o1' });
   });
+
+  it('discount codes: POST /carts/{id}/discount_codes {code}, DELETE …/discount_codes/{code}', async () => {
+    const { fn, calls } = mockFetch(200, { id: 'c1' });
+    const api = new ApiClient({ fetch: fn });
+    await api.cartDiscountApply('c1', 'WELCOME10');
+    await api.cartDiscountRemove('c1', 'WELCOME 10');
+    expect(calls[0]!.url).toBe('/storefront/api/v1/carts/c1/discount_codes');
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ code: 'WELCOME10' });
+    expect(calls[1]!.url).toBe('/storefront/api/v1/carts/c1/discount_codes/WELCOME%2010');
+    expect(calls[1]!.init.method).toBe('DELETE');
+  });
+
+  it('gift cards: POST /carts/{id}/gift_cards {code}, DELETE …/gift_cards/{gift_card_id}', async () => {
+    const { fn, calls } = mockFetch(200, { id: 'c1' });
+    const api = new ApiClient({ fetch: fn });
+    await api.cartGiftCardApply('c1', 'ABCD-EFGH');
+    await api.cartGiftCardRemove('c1', 'g1');
+    expect(calls[0]!.url).toBe('/storefront/api/v1/carts/c1/gift_cards');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ code: 'ABCD-EFGH' });
+    expect(calls[1]!.url).toBe('/storefront/api/v1/carts/c1/gift_cards/g1');
+    expect(calls[1]!.init.method).toBe('DELETE');
+  });
 });

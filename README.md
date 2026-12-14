@@ -12,7 +12,7 @@ frontend-v3/   Vue 3 + Pinia + Vite (UI only) ── REST ──▶ CommerceRack
 |---|---|
 | `wasm-api/` | Domain core: `Money` (i64 minor units, Intl-free formatting by ISO 4217 exponent), quantity rules, address/email validation (ISO 3166 countries, US/CA/AU regions, postal formats), checkout steps `cart → contact → shipping → payment → done`. Pure Rust + unit/proptest tests; thin `wasm` module (wasm_bindgen, JSON-compatible values). |
 | `frontend-v3/` | Views (collections, product, search, cart, checkout, order confirmation), REST client (`src/api`), stores. Stripe Payment Element when `VITE_STRIPE_PUBLISHABLE_KEY` is set and the API serves `/payments/intents`. |
-| `frontend-v3/e2e/` | Playwright scenarios + admin-API seed (`fixtures/catalog.json`: products, collection, US + international shipping zones, tax rate). |
+| `frontend-v3/e2e/` | Playwright scenarios + admin-API seed (`fixtures/catalog.json`: products, collection, US + international shipping zones, tax rate, discount code, gift card). |
 | `compose.demo.yaml`, `deploy/`, `Dockerfile` | One-command demo; storefront image (wasm-pack → Vite → nginx proxying the API). |
 | `docs/demo.md` | 5-minute demo script + Stripe test mode. |
 
