@@ -1,116 +1,42 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import ProductCard from './components/Product/ProductCard.vue';
-import CartDisplay from './components/Cart/CartDisplay.vue';
-import { useCartStore } from './stores/cart';
+import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { useCartStore } from '@/stores/cart';
 
-const cartStore = useCartStore();
+const cart = useCartStore();
+const router = useRouter();
+const q = ref('');
 
-onMounted(async () => {
-  // Initialize cart on app load
-  cartStore.loadFromStorage();
-});
+onMounted(() => cart.load());
+
+function search() {
+  router.push({ name: 'search', query: { q: q.value } });
+}
 </script>
 
 <template>
   <div class="app">
     <header>
-      <h1>🐕 App4.Dog E-Commerce</h1>
-      <p class="subtitle">Smart Pet Treat Dispensers & Table Cases</p>
+      <RouterLink to="/" class="brand">Store</RouterLink>
+      <form role="search" @submit.prevent="search">
+        <input v-model="q" type="search" name="q" placeholder="Search products" aria-label="Search products" />
+        <button type="submit">Search</button>
+      </form>
+      <RouterLink to="/cart" data-testid="cart-link">Cart (<span data-testid="cart-count">{{ cart.itemCount }}</span>)</RouterLink>
     </header>
-
     <main class="container">
-      <section class="product-section">
-        <h2>Featured Product</h2>
-        <ProductCard pid="APP4DOG-001" />
-      </section>
-
-      <section class="cart-section">
-        <h2>Your Cart</h2>
-        <CartDisplay />
-      </section>
-
-      <footer class="tech-info">
-        <p>
-          <strong>Technology Stack:</strong> Vue 3 + TypeScript + Rust/WASM + Pinia
-        </p>
-        <p>
-          <em>Legacy jQuery codebase successfully migrated to modern architecture</em>
-        </p>
-      </footer>
+      <RouterView />
     </main>
   </div>
 </template>
 
 <style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
-    sans-serif;
-  line-height: 1.6;
-  color: #333;
-  background-color: #f5f5f5;
-}
-
-.app {
-  min-height: 100vh;
-}
-
-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  padding: 2rem;
-  text-align: center;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-header h1 {
-  font-size: 2.5rem;
-  margin-bottom: 0.5rem;
-}
-
-.subtitle {
-  font-size: 1.1rem;
-  opacity: 0.9;
-}
-
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2rem;
-}
-
-.product-section,
-.cart-section {
-  margin-bottom: 3rem;
-}
-
-.product-section h2,
-.cart-section h2 {
-  font-size: 1.75rem;
-  margin-bottom: 1rem;
-  color: #444;
-}
-
-.tech-info {
-  margin-top: 4rem;
-  padding: 2rem;
-  background: white;
-  border-radius: 8px;
-  text-align: center;
-  color: #666;
-}
-
-.tech-info p {
-  margin-bottom: 0.5rem;
-}
-
-.tech-info strong {
-  color: #333;
-}
+* { box-sizing: border-box; }
+body { font-family: system-ui, sans-serif; margin: 0; color: #222; background: #fafafa; }
+header { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: 1rem 2rem; background: #333; }
+header a { color: #fff; text-decoration: none; }
+.brand { font-weight: bold; font-size: 1.25rem; }
+.container { max-width: 1000px; margin: 0 auto; padding: 2rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; list-style: none; padding: 0; }
+.error { color: #b00020; }
 </style>
