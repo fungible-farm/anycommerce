@@ -76,5 +76,6 @@ jobs:
             frontend-v3/playwright-report
             frontend-v3/test-results
             .e2e/backend.log
+            .e2e/worker.log
           if-no-files-found: ignore
           retention-days: 7
