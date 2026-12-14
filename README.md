@@ -133,10 +133,8 @@ anycommerce/
 │   │   └── utils/      # Utility functions
 │   ├── Cargo.toml      # Rust dependencies
 │   └── pkg/            # Built WASM output
-├── legacy/             # Original jQuery codebase (reference)
 ├── Dockerfile          # Multi-stage Docker build
 ├── justfile            # Build automation recipes
-├── API_MIGRATION_PLAN.md # Detailed migration strategy
 └── README.md           # This file
 ```
 
@@ -212,7 +210,6 @@ This project migrates from a jQuery 1.8.2-based RIA (circa 2014) to modern Vue3 
 - Vite for fast HMR
 - Pinia for state management
 
-See [API_MIGRATION_PLAN.md](./API_MIGRATION_PLAN.md) for detailed migration strategy.
 
 ## 🧪 Testing
 
