@@ -60,7 +60,7 @@ e2e-backend-stop:
 # playwright chromium + OS deps (CI; locally browsers are usually preinstalled)
 [group('e2e')]
 e2e-browsers:
-    cd frontend-v3 && npx playwright install --with-deps chromium
+    cd frontend-v3 && ([ -d node_modules ] || npm ci) && npx playwright install --with-deps chromium
 
 # full e2e: backend up → build app → playwright → backend down
 [group('e2e')]

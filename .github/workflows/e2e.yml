@@ -1,0 +1,74 @@
+# E2E: Vue storefront (frontend-v3) against the Rust API (fungible-farm/commercerack-backend).
+# Every step is a justfile recipe: `BACKEND_DIR=… just e2e` reproduces this locally.
+name: e2e
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      backend_ref:
+        description: commercerack-backend ref to test against
+        default: claude/project-thread-s1gxl3
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BACKEND_REF: ${{ inputs.backend_ref || vars.BACKEND_REF || 'claude/project-thread-s1gxl3' }}
+  BACKEND_DIR: ${{ github.workspace }}/backend
+  CRK_DATABASE_URL: postgres://postgres@127.0.0.1:5432/crk_e2e
+  CARGO_TERM_COLOR: never
+
+jobs:
+  e2e:
+    name: storefront e2e (playwright × Rust API × Postgres 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: fungible-farm/commercerack-backend
+          ref: ${{ env.BACKEND_REF }}
+          path: backend
+          # private repo: set BACKEND_REPO_TOKEN (read-only PAT / deploy token); falls back to GITHUB_TOKEN
+          token: ${{ secrets.BACKEND_REPO_TOKEN || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend-v3/package-lock.json
+      - run: just e2e-browsers
+      - run: just e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend-v3/playwright-report
+            frontend-v3/test-results
+            .e2e/backend.log
+          if-no-files-found: ignore
+          retention-days: 7
