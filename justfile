@@ -12,7 +12,7 @@ install: install-wasm install-frontend
 install-wasm:
     @echo "📦 Installing Rust/WASM dependencies..."
     cd wasm-api && cargo fetch
-    @which wasm-pack || cargo install wasm-pack
+    @which wasm-pack || cargo install wasm-pack --locked
     @rustup target list --installed | grep -q wasm32-unknown-unknown || rustup target add wasm32-unknown-unknown
 
 # Install frontend dependencies
@@ -20,10 +20,9 @@ install-frontend:
     @echo "📦 Installing frontend dependencies..."
     cd frontend-v3 && npm install
 
-# Build WASM module
+# Build the Rust domain core for vite-plugin-wasm (frontend-v3 imports @wasm → wasm-api/pkg)
 build-wasm:
-    @echo "🦀 Building Rust/WASM module..."
-    cd wasm-api && wasm-pack build --target web --out-dir pkg
+    cd wasm-api && wasm-pack build --target bundler --release --out-dir pkg
 
 # Build frontend
 build-frontend: build-wasm
@@ -34,13 +33,12 @@ build-frontend: build-wasm
 build: build-wasm build-frontend
     @echo "✅ Build complete!"
 
-# Run WASM tests
+# Rust domain core: unit + proptest natively, then the wasm_bindgen boundary under node
 test-wasm:
-    @echo "🧪 Running Rust/WASM tests..."
-    cd wasm-api && cargo test
+    cd wasm-api && cargo test && wasm-pack test --node
 
-# vitest unit tests + type-check/build (frontend no longer needs the wasm pkg)
-test-frontend:
+# vitest (loads the real wasm core) + type-check/build
+test-frontend: build-wasm
     cd frontend-v3 && ([ -d node_modules ] || npm ci) && npm test && npm run build
 
 # ---- e2e: Vue storefront against the Rust API (fungible-farm/commercerack-backend) ----
@@ -64,7 +62,7 @@ e2e-browsers:
 
 # full e2e: backend up → build app → playwright → backend down
 [group('e2e')]
-e2e: e2e-backend
+e2e: build-wasm e2e-backend
     #!/usr/bin/env bash
     set -euo pipefail
     trap 'just e2e-backend-stop' EXIT
@@ -72,7 +70,7 @@ e2e: e2e-backend
 
 # optional: e2e through `rust-anything app capture`, then replay the cases on a fresh backend
 [group('e2e')]
-e2e-verify: e2e-backend
+e2e-verify: build-wasm e2e-backend
     #!/usr/bin/env bash
     set -euo pipefail
     trap 'just e2e-backend-stop' EXIT
