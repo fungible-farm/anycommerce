@@ -94,6 +94,7 @@ export const checkoutApply = (s: CheckoutState, e: CheckoutEvent): CheckoutState
 export const checkoutReachable = (s: CheckoutState): Step[] => core.checkoutReachable(s);
 
 /** What a placed order still owes, or null when it cannot take payment (paid, refunded, voided, cancelled…).
- *  `pending`, `authorized` and `partially_paid` (e.g. a gift card covered part) with something left are due. */
+ *  `pending` and `partially_paid` (e.g. a gift card covered part) with something left are due; `authorized`
+ *  (manual capture) awaits capture, not payment. */
 export const orderAmountDue = (o: Pick<Order, 'status' | 'financial_status' | 'total' | 'paid'>): Money | null =>
   call(() => core.orderAmountDue(o)) ?? null;

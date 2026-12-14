@@ -1,6 +1,7 @@
 //! Placed-order payment state, mirroring the backend's `order::amount_due`: an order still takes payment
-//! while it is `open` and its financial status is `pending`, `authorized` or `partially_paid` (e.g. a gift
-//! card covered part of it) with something left to collect. Drives the storefront's "awaiting payment"
+//! while it is `open` and its financial status is `pending` or `partially_paid` (e.g. a gift card covered
+//! part of it) with something left to collect. `authorized` (manual capture) is not payable: the money is
+//! held and the backend refuses a new intent until the merchant captures (review round 3 R3-4). Drives the storefront's "awaiting payment"
 //! banner and the order page's "Pay now".
 
 use serde::{Deserialize, Serialize};
@@ -17,11 +18,11 @@ pub struct OrderPayment {
     pub paid: Money,
 }
 
-/// Financial statuses that can still take a payment.
-pub const PAYABLE_STATUSES: [&str; 3] = ["pending", "authorized", "partially_paid"];
+/// Financial statuses that can still take a payment (`authorized` awaits capture instead).
+pub const PAYABLE_STATUSES: [&str; 2] = ["pending", "partially_paid"];
 
 /// Amount still to collect (`total - paid`), or `None` when the order cannot take payment
-/// (cancelled / closed, paid, refunded, voided, unknown status, or nothing left due).
+/// (cancelled / closed, authorized, paid, refunded, voided, unknown status, or nothing left due).
 pub fn amount_due(o: &OrderPayment) -> Result<Option<Money>> {
     if o.status != "open" || !PAYABLE_STATUSES.contains(&o.financial_status.as_str()) {
         return Ok(None);
@@ -60,11 +61,17 @@ mod tests {
         );
     }
 
+    /// Review round 3 R3-4: a manual-capture order is `authorized`; the backend refuses a new intent
+    /// (409 "order already paid or authorized") until the merchant captures, so nothing is due here.
     #[test]
-    fn authorized_is_still_payable() {
+    fn authorized_awaits_capture_not_payment() {
         assert_eq!(
             amount_due(&order("open", "authorized", 5000, 0)).unwrap(),
-            Some(Money::new(5000, "USD"))
+            None
+        );
+        assert_eq!(
+            amount_due(&order("open", "authorized", 5000, 2000)).unwrap(),
+            None
         );
     }
 
@@ -144,6 +151,9 @@ mod tests {
                 let due = amount_due(&o).unwrap();
                 let payable = open && PAYABLE_STATUSES.contains(&fin) && paid < total;
                 prop_assert_eq!(due.is_some(), payable);
+                if fin == "authorized" {
+                    prop_assert!(due.is_none(), "authorized: awaiting capture, no Pay now");
+                }
                 if let Some(d) = due {
                     prop_assert!(d.amount_minor > 0);
                     prop_assert_eq!(d.amount_minor + paid, total);

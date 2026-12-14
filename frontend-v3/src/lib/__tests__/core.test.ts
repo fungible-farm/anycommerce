@@ -96,7 +96,10 @@ describe('wasm core: order amount due', () => {
   it('is the unpaid rest of an open, payable order', () => {
     expect(core.orderAmountDue(order('open', 'pending', 5000, 0))).toEqual(usd(5000));
     expect(core.orderAmountDue(order('open', 'partially_paid', 5000, 2000))).toEqual(usd(3000));
-    expect(core.orderAmountDue(order('open', 'authorized', 5000, 0))).toEqual(usd(5000));
+  });
+
+  it('is null for an authorized (manual-capture) order: it awaits capture, not payment', () => {
+    expect(core.orderAmountDue(order('open', 'authorized', 5000, 0))).toBeNull();
   });
 
   it('is null for settled, cancelled or fully paid orders', () => {

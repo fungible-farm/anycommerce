@@ -51,3 +51,11 @@ first (cargo/proptest, vitest or Playwright), then the fix.
 - **F8, verification.** `docker compose build` could not fetch crates through this sandbox's TLS proxy, so the
   image was not built here. `commercerack bootstrap --if-missing` was run twice against a fresh database with the
   backend binary at `7e9291c` (same id, exit 0 both times; migrations ran inside bootstrap).
+
+## Round 3 (`4ee4103`, /mnt review round-3, R3-4)
+
+| # | Finding | Verdict | Test that failed first | Fix |
+|---|---|---|---|---|
+| R3-4 | An `authorized` (manual-capture) order kept the "awaiting payment" bar and a "Pay now" that the backend answers with 409 ("order already paid or authorized") until the merchant captures | Confirmed by code: `PAYABLE_STATUSES` included `authorized`; the round-2 test `authorized_is_still_payable` pinned it. | cargo unit `order::authorized_awaits_capture_not_payment` + proptest (authorized never due) failed; vitest *is null for an authorized (manual-capture) order* failed (`{amount_minor: 5000}` ≠ null) | `order::amount_due` pays only `pending`/`partially_paid`; for `authorized` it is `None`, so `OrderView` settles the bar, hides Pay and shows "Payment authorized" |
+
+Verification: `cargo test` (wasm-api) 42 passed; `just lint-rust` clean; vitest 74/74; `vue-tsc -b` clean. Playwright e2e not run.

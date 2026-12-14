@@ -29,7 +29,7 @@ async function load(id: string) {
 }
 watch(() => props.cartId, load, { immediate: true });
 
-/** What the order still owes (Rust core: open + pending/authorized/partially_paid with something left). */
+/** What the order still owes (Rust core: open + pending/partially_paid with something left; authorized awaits capture). */
 const due = computed(() => (order.value ? orderAmountDue(order.value) : null));
 /** Resume payment: Stripe configured and something is still due. */
 const canPay = computed(() => !!stripeKey() && !!due.value && !paidHere.value);
