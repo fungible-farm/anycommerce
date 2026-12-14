@@ -1,0 +1,9 @@
+**/node_modules
+**/target
+**/dist
+wasm-api/pkg
+frontend-v3/test-results
+frontend-v3/playwright-report
+.e2e
+.git
+.b00t
