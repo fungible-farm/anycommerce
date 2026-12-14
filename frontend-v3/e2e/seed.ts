@@ -1,10 +1,12 @@
 // Seed a bootstrapped shop via the admin API from fixtures/catalog.json (synthetic data only):
 // products, collections, shipping zones + rates, tax rates.
-// Usage: API_URL=http://127.0.0.1:8080 tsx e2e/seed.ts [fixture.json]
+// Usage: API_URL=http://127.0.0.1:8080 node e2e/seed.ts [fixture.json]   (Node ≥ 22.18 strips types; tsx also works)
+// Waits for /healthz; skips if the fixture's first product already exists (idempotent for the demo).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const API = (process.env.API_URL ?? 'http://127.0.0.1:8080') + '/admin/api/v1';
+const BASE = process.env.API_URL ?? 'http://127.0.0.1:8080';
+const API = BASE + '/admin/api/v1';
 const file = process.argv[2] ?? fileURLToPath(new URL('./fixtures/catalog.json', import.meta.url));
 const fx = JSON.parse(readFileSync(file, 'utf8'));
 
@@ -18,6 +20,20 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   const text = await res.text();
   if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${text}`);
   return (text ? JSON.parse(text) : null) as T;
+}
+
+for (let i = 0; ; i++) {
+  const up = await fetch(BASE + '/healthz').then((r) => r.ok, () => false);
+  if (up) break;
+  if (i >= 120) throw new Error(`API not healthy at ${BASE}`);
+  await new Promise((r) => setTimeout(r, 500));
+}
+const first = await fetch(`${BASE}/storefront/api/v1/products/${fx.products[0].handle}`, {
+  headers: { 'x-shop-domain': fx.shop.domain },
+});
+if (first.ok) {
+  console.log(`already seeded (${fx.products[0].handle} exists)`);
+  process.exit(0);
 }
 
 ({ token } = await call<{ token: string }>('POST', '/auth/login', {

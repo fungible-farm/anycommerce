@@ -93,7 +93,7 @@ docker-build:
 # Run Docker container
 docker-run: docker-build
     @echo "🐳 Running Docker container..."
-    docker run -d -p 8000:80 --name anycommerce-v3 anycommerce-v3:latest
+    docker run -d -p 8000:80 -e API_UPSTREAM="${API_UPSTREAM:-http://host.docker.internal:8080}" --add-host host.docker.internal:host-gateway --name anycommerce-v3 anycommerce-v3:latest
     @echo "✅ Container running at http://localhost:8000"
 
 # Stop Docker container
@@ -159,13 +159,13 @@ learn-project:
     @echo ""
     @echo "Technology Stack:"
     @echo "  • Frontend: Vue 3 + TypeScript + Vite"
-    @echo "  • API Layer: Rust + WebAssembly"
+    @echo "  • Domain core: Rust → WebAssembly (wasm-api)"
     @echo "  • State Management: Pinia"
     @echo "  • Containerization: Docker + nginx"
     @echo ""
     @echo "Key Directories:"
     @echo "  • frontend-v3/    - Vue3 frontend application"
-    @echo "  • wasm-api/       - Rust/WASM API layer"
+    @echo "  • wasm-api/       - Rust domain core (money, cart, address, checkout)"
     @echo "  • .b00t/          - b00t methodology tools"
     @echo ""
     @echo "Quick Start:"
@@ -217,3 +217,34 @@ init: install build
     @echo "  1. Read README.md"
     @echo "  2. Start development: just dev"
     @echo "  3. Or run in Docker: just docker-run"
+
+# ---- demo: Postgres 17 + Mailpit + Rust API + seeded catalog + storefront (compose.demo.yaml) ----
+
+# one command: build + start everything, wait for the seed, print URLs
+# BACKEND_DIR: backend checkout; DEMO_COMPOSE_OVERRIDE: optional extra compose file (e.g. proxy CA for builds)
+[group('demo')]
+demo:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}"
+    [ -f "$BACKEND_DIR/Dockerfile" ] || { echo "backend checkout not found at $BACKEND_DIR (set BACKEND_DIR)"; exit 1; }
+    dc() { docker compose -f compose.demo.yaml ${DEMO_COMPOSE_OVERRIDE:+-f "$DEMO_COMPOSE_OVERRIDE"} "$@"; }
+    dc up -d --build
+    dc wait seed >/dev/null || { dc logs setup api seed; exit 1; }
+    dc logs --no-log-prefix seed | tail -n 1
+    port="${DEMO_PORT:-8000}"
+    echo ""
+    echo "  storefront   http://localhost:$port"
+    echo "  API docs     http://localhost:$port/docs   (admin: shop e2e · owner@e2e.test · e2e-owner-password)"
+    echo "  mailpit      http://localhost:${MAILPIT_PORT:-8025}"
+    echo "  script       docs/demo.md · stop: just demo-down"
+
+# stop the demo and drop its database (`just demo-down keep` keeps the volume)
+[group('demo')]
+demo-down DATA="drop":
+    docker compose -f compose.demo.yaml down --remove-orphans {{ if DATA == "keep" { "" } else { "--volumes" } }}
+
+# same demo without Docker: native backend (e2e-backend) + vite preview on :4173
+[group('demo')]
+demo-native: build-wasm e2e-backend
+    cd frontend-v3 && npm run build && echo "storefront http://localhost:4173 · API docs http://localhost:8080/docs" && npx vite preview --host 127.0.0.1 --port 4173

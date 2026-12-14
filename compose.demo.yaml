@@ -1,0 +1,94 @@
+# One-command demo: `just demo` (or `docker compose -f compose.demo.yaml up -d --build`).
+#   storefront  http://localhost:${DEMO_PORT:-8000}        Vue 3 + Rust/wasm core, nginx → api
+#   api docs    http://localhost:${DEMO_PORT:-8000}/docs   Scalar (admin + storefront OpenAPI)
+#   mailpit     http://localhost:8025                      captures outgoing email (SMTP mailpit:1025)
+# Backend: fungible-farm/commercerack-backend checked out at ${BACKEND_DIR:-../commercerack-backend}.
+# Synthetic data only (frontend-v3/e2e/fixtures/catalog.json). Stripe is optional: see docs/demo.md.
+name: anycommerce-demo
+
+x-backend-build: &backend-build
+  context: ${BACKEND_DIR:-../commercerack-backend}
+
+x-db-env: &db-env
+  CRK_DATABASE_URL: postgres://postgres:${PGPASSWORD:-demo}@db:5432/commercerack
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${PGPASSWORD:-demo}
+      POSTGRES_DB: commercerack
+    volumes: [demo-pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d commercerack"]
+      interval: 2s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
+
+  # one-shot: migrate + bootstrap the demo shop (idempotent: an existing shop is kept).
+  # Uses the backend Dockerfile's `build` stage (has a shell; the runtime image is distroless).
+  setup:
+    build: { <<: *backend-build, target: build }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        /commercerack migrate
+        if out=$$(/commercerack bootstrap --handle e2e --name "Demo Pet Shop" --domain localhost \
+             --currency USD --owner-email owner@e2e.test 2>&1); then echo "$$out"; echo "shop bootstrapped"
+        elif echo "$$out" | grep -q conflict; then echo "shop already bootstrapped"
+        else echo "$$out"; exit 1; fi
+    environment:
+      <<: *db-env
+      CRK_OWNER_PASSWORD: e2e-owner-password
+      RUST_LOG: warn
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: *backend-build
+    environment:
+      <<: *db-env
+      CRK_BIND: 0.0.0.0:8080
+      CRK_CORS_ORIGINS: http://localhost:${DEMO_PORT:-8000}
+      # email (picked up once the backend ships order mail; Mailpit accepts anything on :1025)
+      CRK_SMTP_URL: smtp://mailpit:1025
+      CRK_MAIL_FROM: Demo Pet Shop <shop@demo.test>
+      # payments: mounted only when STRIPE_SECRET_KEY is non-empty (commercerack-payments)
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      RUST_LOG: ${RUST_LOG:-info}
+    ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      mailpit: { condition: service_started }
+
+  # one-shot: catalog + collection + shipping zone/rates + tax rate via the admin API (skips if seeded)
+  seed:
+    image: node:22-alpine
+    working_dir: /seed
+    volumes: ["./frontend-v3/e2e:/seed:ro"]
+    command: ["node", "seed.ts", "fixtures/catalog.json"]
+    environment:
+      API_URL: http://api:8080
+    depends_on:
+      api: { condition: service_started }
+
+  storefront:
+    build:
+      context: .
+      args:
+        VITE_SHOP_DOMAIN: localhost
+        VITE_STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+    environment:
+      API_UPSTREAM: http://api:8080
+    ports: ["127.0.0.1:${DEMO_PORT:-8000}:80"]
+    depends_on:
+      api: { condition: service_started }
+
+volumes:
+  demo-pg:
