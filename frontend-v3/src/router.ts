@@ -6,6 +6,8 @@ export const routes = [
   { path: '/products/:handle', name: 'product', component: () => import('@/views/ProductView.vue'), props: true },
   { path: '/search', name: 'search', component: () => import('@/views/SearchView.vue') },
   { path: '/cart', name: 'cart', component: () => import('@/views/CartView.vue') },
+  { path: '/checkout', name: 'checkout', component: () => import('@/views/CheckoutView.vue') },
+  { path: '/orders/:cartId', name: 'order', component: () => import('@/views/OrderView.vue'), props: true },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
 ];
 

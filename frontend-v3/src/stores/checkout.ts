@@ -1,0 +1,141 @@
+// Checkout flow: the step state machine runs in the Rust/wasm core (checkoutApply); this store only
+// sequences REST calls between events and exposes UI state (errors, busy, rates, order).
+import { defineStore } from 'pinia';
+import { api, ApiError } from '@/api';
+import {
+  checkoutApply,
+  checkoutInit,
+  checkoutReachable,
+  CoreError,
+  type CheckoutEvent,
+  type CheckoutState,
+  type PaymentStatus,
+  type Step,
+} from '@/lib/core';
+import type { Address, Order, ShippingRate } from '@/types';
+import { useCartStore } from './cart';
+
+export const stripeKey = (): string => import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ?? '';
+
+export const useCheckoutStore = defineStore('checkout', {
+  state: () => ({
+    state: checkoutInit() as CheckoutState,
+    rates: [] as ShippingRate[],
+    order: null as Order | null,
+    /** Cart id of the placed order: the capability for GET /carts/{id}/order. */
+    orderCartId: null as string | null,
+    clientSecret: null as string | null,
+    fieldErrors: {} as Record<string, string>,
+    error: null as string | null,
+    busy: false,
+  }),
+
+  getters: {
+    step: (s): Step => s.state.step,
+    reachable: (s): Step[] => checkoutReachable(s.state),
+  },
+
+  actions: {
+    /** Apply an event in the wasm core; on a domain error record it and return false. */
+    apply(e: CheckoutEvent): boolean {
+      this.error = null;
+      this.fieldErrors = {};
+      try {
+        this.state = checkoutApply(this.state, e);
+        return true;
+      } catch (err) {
+        if (!(err instanceof CoreError)) throw err;
+        this.error = err.message;
+        this.fieldErrors = err.fieldErrors;
+        return false;
+      }
+    },
+
+    /** Run REST calls; API errors land in `error`. */
+    async remote(f: () => Promise<void>): Promise<boolean> {
+      this.busy = true;
+      try {
+        await f();
+        return true;
+      } catch (e) {
+        this.error = e instanceof Error ? e.message : String(e);
+        return false;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    begin() {
+      if (this.state.step === 'done') this.$reset();
+      this.apply({ type: 'begin', item_count: useCartStore().itemCount });
+    },
+
+    goTo(step: Step) {
+      this.apply({ type: 'go_to', step });
+    },
+
+    async submitContact(email: string, shipping_address: Address) {
+      const before = this.state;
+      if (!this.apply({ type: 'submit_contact', email, shipping_address })) return;
+      const cart = useCartStore();
+      const ok = await this.remote(async () => {
+        const id = (await cart.ensureCart()).id;
+        cart.cart = await api.cartUpdate(id, {
+          email: this.state.email!,
+          shipping_address: this.state.shipping_address!,
+        });
+        this.rates = await api.shippingRates(id);
+      });
+      if (!ok) this.state = before;
+    },
+
+    async selectRate(rateId: string | null) {
+      const before = this.state;
+      const available = this.rates.map((r) => r.rate_id);
+      if (!this.apply({ type: 'select_rate', rate_id: rateId, available })) return;
+      if (!rateId) return;
+      const cart = useCartStore();
+      const ok = await this.remote(async () => {
+        cart.cart = await api.cartUpdate((await cart.ensureCart()).id, { shipping_rate_id: rateId });
+      });
+      if (!ok) this.state = before;
+    },
+
+    async placeOrder() {
+      const cart = useCartStore();
+      const cartId = cart.cart?.id;
+      if (!cartId) return;
+      const placed = await this.remote(async () => {
+        const order = await api.checkout(cartId);
+        if (!this.apply({ type: 'order_placed', order_id: order.id })) throw new Error(this.error ?? 'checkout failed');
+        this.order = order;
+        this.orderCartId = cartId;
+        cart.forget(); // the server completed this cart
+      });
+      if (placed) await this.startPayment();
+    },
+
+    /** Stripe PaymentIntent when a publishable key is configured; otherwise the order stays payment-pending.
+     *  Retryable: a failed intent leaves the shopper on the payment step with the error. */
+    async startPayment() {
+      if (!this.order) return;
+      const orderId = this.order.id;
+      if (!stripeKey()) return this.completePayment('pending');
+      let pending = false;
+      await this.remote(async () => {
+        try {
+          this.clientSecret = (await api.paymentIntent(orderId)).client_secret;
+        } catch (e) {
+          // backend without commercerack-payments mounted → order stays payment-pending
+          if (!(e instanceof ApiError && e.isNotFound)) throw e;
+          pending = true;
+        }
+      });
+      if (pending) this.completePayment('pending');
+    },
+
+    completePayment(payment: PaymentStatus) {
+      this.apply({ type: 'complete', payment });
+    },
+  },
+});
