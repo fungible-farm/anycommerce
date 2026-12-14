@@ -8,20 +8,24 @@ on the Rust CommerceRack API. Synthetic data only (`frontend-v3/e2e/fixtures/cat
 ```sh
 git clone https://github.com/fungible-farm/commercerack-backend ../commercerack-backend   # or BACKEND_DIR=…
 just demo          # postgres:17 + mailpit + api + worker (migrate, bootstrap) + seed + storefront, prints URLs
-just demo-down     # stop + drop the demo database (just demo-down keep: keep it)
+just demo-down     # stop + drop the demo database and .env.demo (just demo-down keep: keep both)
 ```
 
 | URL | What |
 |---|---|
-| http://localhost:8000 | storefront (nginx: Vite build, proxies `/storefront`, `/admin`, `/media`, `/webhooks`, `/docs` → api) |
-| http://localhost:8000/docs | Scalar API reference (admin + storefront) |
+| http://localhost:8000 | storefront (nginx: Vite build, proxies only `/storefront`, `/media`, `/webhooks` → api) |
+| http://localhost:8080/docs | Scalar API reference (admin + storefront), on the API's own port |
 | http://localhost:8025 | Mailpit (all outgoing email) |
-| http://localhost:8080 | API directly |
+| http://localhost:8080 | API directly (admin API is not reachable through the storefront origin) |
 
-Admin login (synthetic): shop `e2e`, `owner@e2e.test`, `e2e-owner-password`.
+Admin login (synthetic shop): shop `e2e`, `owner@e2e.test`, and a password `just demo` generates on first run
+(`scripts/demo-env.sh`): printed once, kept in `.env.demo` (gitignored, mode 600). All ports bind to 127.0.0.1.
 
 Behind a TLS-intercepting proxy, image builds need its CA: put a compose file that adds it to the `setup`,
-`api` and `storefront` builds in `DEMO_COMPOSE_OVERRIDE=/path/override.yaml just demo`.
+`api`, `worker` and `storefront` builds in `DEMO_COMPOSE_OVERRIDE=/path/override.yaml just demo`.
+
+Check the running demo end to end (the same Playwright suite, against the nginx image and Mailpit):
+`set -a; . ./.env.demo; set +a; cd frontend-v3 && E2E_BASE_URL=http://localhost:8000 MAILPIT_URL=http://localhost:8025 npx playwright test`.
 
 No Docker? `just demo-native` runs the same backend natively (`e2e-backend`: local Postgres on 127.0.0.1:5432)
 and serves the build with `vite preview` on http://localhost:4173 (API docs on :8080/docs).
@@ -60,8 +64,8 @@ and serves the build with `vite preview` on http://localhost:4173 (API docs on :
    `order.created` event to the outbox in the same transaction; the `worker` service (`commercerack worker`)
    relayed it to the job queue and sent it over SMTP to Mailpit. Step 8's fulfill sends *shipped* the same way.
    (`just demo-native` writes the mails as `.eml` files to `.e2e/mail/` instead.)
-8. **Admin API via Scalar** (60 s). http://localhost:8000/docs → `POST /admin/api/v1/auth/login`
-   `{"shop":"e2e","email":"owner@e2e.test","password":"e2e-owner-password"}` → copy `token` → *Authorize*
+8. **Admin API via Scalar** (60 s). http://localhost:8080/docs → `POST /admin/api/v1/auth/login`
+   `{"shop":"e2e","email":"owner@e2e.test","password":"<from .env.demo>"}` → copy `token` → *Authorize*
    (Bearer). `GET /admin/api/v1/orders` shows the order; `POST /orders/{id}/transactions` records a manual
    payment (`financial_status` → `paid`), `POST /orders/{id}/fulfill` fulfills it; reload the confirmation page
    (the awaiting-payment bar is gone; Mailpit has *payment received* and *shipped*).

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Storefront image: Rust domain core → wasm (wasm-pack, bundler target) → Vite build → nginx.
-# nginx proxies /storefront, /admin, /media, /webhooks, /docs, /openapi.json to API_UPSTREAM.
+# nginx proxies /storefront, /media, /webhooks (+ /healthz) to API_UPSTREAM; never the admin API.
 
 FROM rust:1-bookworm AS wasm
 RUN rustup target add wasm32-unknown-unknown \

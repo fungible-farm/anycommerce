@@ -2,6 +2,7 @@
 // products, collections, shipping zones + rates, tax rates, discount codes, gift cards.
 // The last line is a summary for `just demo` (gift card codes are shown once, at issue).
 // Usage: API_URL=http://127.0.0.1:8080 node e2e/seed.ts [fixture.json]   (Node ≥ 22.18 strips types; tsx also works)
+// Owner password: CRK_OWNER_PASSWORD (the demo's generated one), else the fixture's (e2e only).
 // Waits for /healthz; skips if the fixture's first product already exists (idempotent for the demo).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +41,7 @@ if (first.ok) {
 ({ token } = await call<{ token: string }>('POST', '/auth/login', {
   shop: fx.shop.handle,
   email: fx.owner.email,
-  password: fx.owner.password,
+  password: process.env.CRK_OWNER_PASSWORD || fx.owner.password,
 }));
 
 const ids = new Map<string, string>();

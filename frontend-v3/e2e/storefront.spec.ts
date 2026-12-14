@@ -17,12 +17,23 @@ const collection = fx.collections[0];
 const [standard, express] = fx.shipping_zones[0].rates;
 const ilTax = fx.tax_rates[0];
 
-/** Mail captured by `commercerack worker` with CRK_SMTP_URL=file://… (scripts/e2e-backend.sh). */
+/** Owner login for admin calls: the demo's generated password (CRK_OWNER_PASSWORD), else the fixture's. */
+const ownerPassword = process.env.CRK_OWNER_PASSWORD || fx.owner.password;
+
+/** Mail sent by `commercerack worker`: Mailpit's API when MAILPIT_URL is set (`just demo`), else the
+ *  `.eml` files of CRK_SMTP_URL=file://… (scripts/e2e-backend.sh). Each entry: headers + body text. */
 const mailDir = process.env.E2E_MAIL_DIR ?? fileURLToPath(new URL('../../.e2e/mail', import.meta.url));
-const mails = (): string[] =>
-  existsSync(mailDir)
+async function mails(): Promise<string[]> {
+  const mailpit = process.env.MAILPIT_URL;
+  if (mailpit) {
+    const r = await fetch(`${mailpit}/api/v1/messages?limit=200`);
+    const { messages } = (await r.json()) as { messages: { Subject: string; To: { Address: string }[] }[] };
+    return messages.map((m) => `To: ${m.To.map((t) => t.Address).join(', ')}\nSubject: ${m.Subject}`);
+  }
+  return existsSync(mailDir)
     ? readdirSync(mailDir).filter((f) => f.endsWith('.eml')).map((f) => readFileSync(join(mailDir, f), 'utf8'))
     : [];
+}
 
 const shopper = {
   email: 'shopper@example.com', first: 'Ada', last: 'Lovelace', line1: '1 Main St', city: 'Springfield',
@@ -212,9 +223,9 @@ test('placing an order sends the confirmation email (worker → SMTP)', async ({
   await page.getByRole('button', { name: 'Place order' }).click();
   const number = await page.getByTestId('order-number').textContent();
   await expect
-    .poll(() => mails().some((m) => m.includes('mail-check@example.com') && m.includes(`${number}`)), {
+    .poll(async () => (await mails()).some((m) => m.includes('mail-check@example.com') && m.includes(`#${number}`)), {
       timeout: 15_000,
-      message: `order #${number} email in ${mailDir}`,
+      message: `order #${number} email in ${process.env.MAILPIT_URL ?? mailDir}`,
     })
     .toBe(true);
 });
@@ -261,7 +272,7 @@ test('an unpaid order stays reachable: reloading /checkout and a link on every p
   const admin = `${process.env.API_URL ?? 'http://127.0.0.1:8080'}/admin/api/v1`;
   const { token } = await (
     await page.request.post(`${admin}/auth/login`, {
-      data: { shop: fx.shop.handle, email: fx.owner.email, password: fx.owner.password },
+      data: { shop: fx.shop.handle, email: fx.owner.email, password: ownerPassword },
     })
   ).json();
   const paid = await page.request.post(`${admin}/orders/${ord.id}/transactions`, {
@@ -302,7 +313,7 @@ test('discount code and gift card: on-screen totals add up in cart, review and o
   const admin = `${process.env.API_URL ?? 'http://127.0.0.1:8080'}/admin/api/v1`;
   const { token } = await (
     await page.request.post(`${admin}/auth/login`, {
-      data: { shop: fx.shop.handle, email: fx.owner.email, password: fx.owner.password },
+      data: { shop: fx.shop.handle, email: fx.owner.email, password: ownerPassword },
     })
   ).json();
   const card = await (

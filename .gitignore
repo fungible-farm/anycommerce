@@ -12,3 +12,4 @@ target/
 /backend/
 frontend-v3/test-results/
 frontend-v3/playwright-report/
+/.env.demo

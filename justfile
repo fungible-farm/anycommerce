@@ -228,6 +228,8 @@ demo:
     set -euo pipefail
     export BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}"
     [ -f "$BACKEND_DIR/Dockerfile" ] || { echo "backend checkout not found at $BACKEND_DIR (set BACKEND_DIR)"; exit 1; }
+    scripts/demo-env.sh .env.demo
+    set -a; . ./.env.demo; set +a
     dc() { docker compose -f compose.demo.yaml ${DEMO_COMPOSE_OVERRIDE:+-f "$DEMO_COMPOSE_OVERRIDE"} "$@"; }
     dc up -d --build
     dc wait seed >/dev/null || { dc logs setup api seed; exit 1; }
@@ -235,14 +237,15 @@ demo:
     port="${DEMO_PORT:-8000}"
     echo ""
     echo "  storefront   http://localhost:$port"
-    echo "  API docs     http://localhost:$port/docs   (admin: shop e2e · owner@e2e.test · e2e-owner-password)"
+    echo "  API docs     http://localhost:${API_PORT:-8080}/docs   (admin: shop e2e · owner@e2e.test · password in .env.demo)"
     echo "  mailpit      http://localhost:${MAILPIT_PORT:-8025}"
     echo "  script       docs/demo.md · stop: just demo-down"
 
-# stop the demo and drop its database (`just demo-down keep` keeps the volume)
+# stop the demo and drop its database + .env.demo (`just demo-down keep` keeps both)
 [group('demo')]
 demo-down DATA="drop":
-    docker compose -f compose.demo.yaml down --remove-orphans {{ if DATA == "keep" { "" } else { "--volumes" } }}
+    CRK_OWNER_PASSWORD=unused docker compose -f compose.demo.yaml down --remove-orphans {{ if DATA == "keep" { "" } else { "--volumes" } }}
+    {{ if DATA == "keep" { "" } else { "rm -f .env.demo" } }}
 
 # same demo without Docker: native backend + worker (e2e-backend) + vite preview on :4173
 [group('demo')]

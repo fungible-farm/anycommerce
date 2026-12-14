@@ -1,4 +1,6 @@
 # Storefront: static Vite build + reverse proxy to the CommerceRack API (${API_UPSTREAM}).
+# Only what shoppers need is proxied: the storefront API, media and Stripe webhooks. The admin API and its
+# docs are not reachable through the storefront origin (use the API's own address, e.g. :8080/docs).
 # Rendered by the nginx image's envsubst (/etc/nginx/templates); only defined env vars are substituted.
 server {
     listen 80;
@@ -20,7 +22,7 @@ server {
         try_files $uri =404;
     }
 
-    location ~ ^/(storefront|admin|media|webhooks)/ {
+    location ~ ^/(storefront|media|webhooks)/ {
         proxy_pass ${API_UPSTREAM};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -28,8 +30,7 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # API reference (Scalar) + spec
-    location ~ ^/(docs|openapi\.json|healthz)$ {
+    location = /healthz {
         proxy_pass ${API_UPSTREAM};
         proxy_set_header Host $host;
     }
