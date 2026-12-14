@@ -1,13 +1,24 @@
 {
-  "shop": { "handle": "e2e", "name": "E2E Shop", "domain": "localhost", "currency": "USD" },
-  "owner": { "email": "owner@e2e.test", "password": "e2e-owner-password" },
+  "shop": {
+    "handle": "e2e",
+    "name": "E2E Shop",
+    "domain": "localhost",
+    "currency": "USD"
+  },
+  "owner": {
+    "email": "owner@e2e.test",
+    "password": "e2e-owner-password"
+  },
   "collections": [
     {
       "handle": "dog-gear",
       "title": "Dog Gear",
       "description": "Synthetic e2e collection",
       "published": true,
-      "products": ["treat-dispenser", "chew-rope"]
+      "products": [
+        "treat-dispenser",
+        "chew-rope"
+      ]
     }
   ],
   "products": [
@@ -16,10 +27,34 @@
       "title": "Treat Dispenser",
       "description": "Synthetic product with two size variants",
       "status": "active",
-      "options": [{ "name": "Size", "values": ["Small", "Large"] }],
+      "options": [
+        {
+          "name": "Size",
+          "values": [
+            "Small",
+            "Large"
+          ]
+        }
+      ],
       "variants": [
-        { "title": "Small", "sku": "TD-S", "price_minor": 1999, "options": ["Small"], "inventory_quantity": 25 },
-        { "title": "Large", "sku": "TD-L", "price_minor": 2499, "options": ["Large"], "inventory_quantity": 10 }
+        {
+          "title": "Small",
+          "sku": "TD-S",
+          "price_minor": 1999,
+          "options": [
+            "Small"
+          ],
+          "inventory_quantity": 25
+        },
+        {
+          "title": "Large",
+          "sku": "TD-L",
+          "price_minor": 2499,
+          "options": [
+            "Large"
+          ],
+          "inventory_quantity": 10
+        }
       ]
     },
     {
@@ -27,11 +62,65 @@
       "title": "Chew Rope",
       "description": "Synthetic product with one variant",
       "status": "active",
-      "options": [{ "name": "Color", "values": ["Red", "Blue"] }],
+      "options": [
+        {
+          "name": "Color",
+          "values": [
+            "Red",
+            "Blue"
+          ]
+        }
+      ],
       "variants": [
-        { "title": "Red", "sku": "CR-R", "price_minor": 750, "options": ["Red"], "inventory_quantity": 50 },
-        { "title": "Blue", "sku": "CR-B", "price_minor": 750, "options": ["Blue"], "inventory_quantity": 0 }
+        {
+          "title": "Red",
+          "sku": "CR-R",
+          "price_minor": 750,
+          "options": [
+            "Red"
+          ],
+          "inventory_quantity": 50
+        },
+        {
+          "title": "Blue",
+          "sku": "CR-B",
+          "price_minor": 750,
+          "options": [
+            "Blue"
+          ],
+          "inventory_quantity": 0
+        }
       ]
+    }
+  ],
+  "shipping_zones": [
+    {
+      "name": "United States",
+      "countries": [
+        "US"
+      ],
+      "rates": [
+        {
+          "name": "Standard",
+          "kind": "flat",
+          "price_minor": 500,
+          "free_over_minor": 10000
+        },
+        {
+          "name": "Express",
+          "kind": "flat",
+          "price_minor": 1500
+        }
+      ]
+    }
+  ],
+  "tax_rates": [
+    {
+      "country": "US",
+      "province": "IL",
+      "rate_bps": 625,
+      "name": "IL State Tax",
+      "shipping_taxable": false
     }
   ]
 }

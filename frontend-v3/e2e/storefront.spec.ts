@@ -1,21 +1,35 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const fx = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/catalog.json', import.meta.url)), 'utf8'));
-import { formatMoney } from '../src/lib/money';
 
-const usd = (amount_minor: number) => formatMoney({ amount_minor, currency: 'USD' }, 'en-US');
+/** Expected rendering of USD minor units (the wasm core formats en-US style: $1,234.56). */
+const usd = (minor: number) =>
+  `$${Math.floor(minor / 100).toLocaleString('en-US')}.${String(minor % 100).padStart(2, '0')}`;
 
 const dispenser = fx.products.find((p: { handle: string }) => p.handle === 'treat-dispenser');
 const large = dispenser.variants.find((v: { title: string }) => v.title === 'Large');
+const rope = fx.products.find((p: { handle: string }) => p.handle === 'chew-rope');
+const red = rope.variants[0];
 const collection = fx.collections[0];
+const [standard, express] = fx.shipping_zones[0].rates;
+const ilTax = fx.tax_rates[0];
+
+async function addToCart(page: Page, handle: string, qty = 1) {
+  await page.goto(`/products/${handle}`);
+  await page.getByLabel('Quantity').fill(String(qty));
+  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+}
 
 test('browse collection → product → add to cart → cart shows line and subtotal', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('collection-link').filter({ hasText: collection.title }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(collection.title);
+  // collection order comes from the embedded `products` (single request)
   await expect(page.getByTestId('product-card')).toHaveCount(collection.products.length);
+  await expect(page.getByTestId('product-card').first()).toContainText(dispenser.title);
 
   await page.getByTestId('product-card').filter({ hasText: dispenser.title }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(dispenser.title);
@@ -29,9 +43,34 @@ test('browse collection → product → add to cart → cart shows line and subt
   await expect(line).toHaveCount(1);
   await expect(line).toContainText(dispenser.title);
   await expect(line).toContainText(large.title);
-  await expect(line.getByTestId('line-qty')).toHaveText('2');
+  await expect(line.getByTestId('line-qty')).toHaveValue('2');
   await expect(page.getByTestId('cart-subtotal')).toHaveText(usd(large.price_minor * 2));
   await expect(page.getByTestId('cart-count')).toHaveText('2');
+});
+
+test('quantity rules run in the wasm core: stock limits and sold-out variants', async ({ page }) => {
+  await page.goto(`/products/${dispenser.handle}`);
+  await page.getByLabel('Variant').selectOption({ label: large.title });
+  await page.getByLabel('Quantity').fill(String(large.inventory_quantity + 1));
+  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await expect(page.getByRole('alert')).toHaveText(`Only ${large.inventory_quantity} available`);
+  await expect(page).toHaveURL(/\/products\//);
+
+  await page.goto(`/products/${rope.handle}`);
+  await page.getByLabel('Variant').selectOption({ label: 'Blue' });
+  await expect(page.getByTestId('stock')).toHaveText('Sold out');
+  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Sold out');
+});
+
+test('cart: change quantity and remove a line', async ({ page }) => {
+  await addToCart(page, rope.handle, 1);
+  await page.getByTestId('line-qty').fill('3');
+  await page.getByTestId('line-qty').press('Enter');
+  await expect(page.getByTestId('cart-subtotal')).toHaveText(usd(red.price_minor * 3));
+  await expect(page.getByTestId('cart-count')).toHaveText('3');
+  await page.getByRole('button', { name: `Remove ${rope.title}` }).click();
+  await expect(page.getByTestId('cart-empty')).toBeVisible();
 });
 
 test('search finds a product by title substring', async ({ page }) => {
@@ -42,6 +81,15 @@ test('search finds a product by title substring', async ({ page }) => {
   const cards = page.getByTestId('product-card');
   await expect(cards).toHaveCount(1);
   await expect(cards).toContainText('Chew Rope');
+});
+
+test('search is full-text over description and matches SKUs', async ({ page }) => {
+  await page.goto('/search?q=size');
+  await expect(page.getByTestId('product-card')).toHaveCount(1);
+  await expect(page.getByTestId('product-card')).toContainText(dispenser.title);
+  await page.goto(`/search?q=${large.sku}`);
+  await expect(page.getByTestId('product-card')).toHaveCount(1);
+  await expect(page.getByTestId('product-card')).toContainText(dispenser.title);
 });
 
 test('search with no match shows empty state', async ({ page }) => {
@@ -55,14 +103,68 @@ test('unknown product shows not-found UI', async ({ page }) => {
 });
 
 test('cart survives reload', async ({ page }) => {
-  await page.goto('/products/chew-rope');
+  await page.goto(`/products/${rope.handle}`);
   await page.getByRole('button', { name: 'Add to cart' }).click();
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
-  const subtotal = usd(fx.products[1].variants[0].price_minor);
+  const subtotal = usd(red.price_minor);
   await expect(page.getByTestId('cart-subtotal')).toHaveText(subtotal);
 
   await page.reload();
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
   await expect(page.getByTestId('cart-subtotal')).toHaveText(subtotal);
   await expect(page.getByTestId('cart-count')).toHaveText('1');
+});
+
+test('full checkout: contact → shipping rate → tax → place order → confirmation (payment pending)', async ({ page }) => {
+  await addToCart(page, rope.handle, 2);
+  const subtotal = red.price_minor * 2;
+  await page.getByTestId('checkout-link').click();
+  await expect(page).toHaveURL(/\/checkout$/);
+
+  // client-side validation comes from the Rust core
+  await page.getByRole('button', { name: 'Continue to shipping' }).click();
+  await expect(page.getByText('Enter a valid email address').or(page.getByText('Email is required'))).toBeVisible();
+  await expect(page.getByText('Address is required')).toBeVisible();
+
+  await page.getByLabel('Email').fill('shopper@example.com');
+  await page.getByLabel('First name').fill('Ada');
+  await page.getByLabel('Last name').fill('Lovelace');
+  await page.getByLabel('Address', { exact: true }).fill('1 Main St');
+  await page.getByLabel('City').fill('Springfield');
+  await page.getByLabel('Country').selectOption('US');
+  await page.getByLabel('State / province').selectOption('IL');
+  await page.getByLabel('Postal code').fill('6270');
+  await page.getByRole('button', { name: 'Continue to shipping' }).click();
+  await expect(page.getByText('Postal code must look like 12345 or 12345-6789')).toBeVisible();
+  await page.getByLabel('Postal code').fill('62701');
+  await page.getByRole('button', { name: 'Continue to shipping' }).click();
+
+  const rates = page.getByTestId('shipping-rates');
+  await expect(rates).toContainText(`${standard.name} — ${usd(standard.price_minor)}`);
+  await expect(rates).toContainText(`${express.name} — ${usd(express.price_minor)}`);
+  await page.getByLabel(new RegExp(express.name)).check();
+  await page.getByRole('button', { name: 'Continue to review' }).click();
+
+  // tax: IL rate on the subtotal (shipping not taxable), half-even
+  const tax = Math.round((subtotal * ilTax.rate_bps) / 10000);
+  const total = subtotal + express.price_minor + tax;
+  const review = page.getByTestId('review');
+  await expect(review).toContainText('Ada Lovelace');
+  await expect(review.getByTestId('cart-shipping')).toHaveText(usd(express.price_minor));
+  await expect(review.getByTestId('cart-tax')).toHaveText(usd(tax));
+  await expect(review.getByTestId('cart-total')).toHaveText(usd(total));
+  await page.getByRole('button', { name: 'Place order' }).click();
+
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]+$/);
+  const conf = page.getByTestId('order-confirmation');
+  await expect(conf.getByTestId('order-number')).toHaveText(/^\d+$/);
+  await expect(conf).toContainText('shopper@example.com');
+  await expect(conf.getByTestId('payment-status')).toHaveText('Payment pending');
+  await expect(conf.getByTestId('order-line')).toContainText(`2 × ${rope.title}`);
+  await expect(conf.getByTestId('order-total')).toHaveText(usd(total));
+  await expect(page.getByTestId('cart-count')).toHaveText('0');
+
+  // the confirmation is a stable URL (cart id = capability)
+  await page.reload();
+  await expect(page.getByTestId('order-total')).toHaveText(usd(total));
 });

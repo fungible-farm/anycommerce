@@ -1,4 +1,5 @@
-// Seed a bootstrapped shop via the admin API from fixtures/catalog.json (synthetic data only).
+// Seed a bootstrapped shop via the admin API from fixtures/catalog.json (synthetic data only):
+// products, collections, shipping zones + rates, tax rates.
 // Usage: API_URL=http://127.0.0.1:8080 tsx e2e/seed.ts [fixture.json]
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -38,4 +39,14 @@ for (const c of fx.collections) {
     product_ids: (products as string[]).map((h) => ids.get(h)),
   });
   console.log(`collection ${c.handle} ${created.id} (${products.length} products)`);
+}
+for (const z of fx.shipping_zones ?? []) {
+  const { rates, ...input } = z;
+  const zone = await call<{ id: string }>('POST', '/shipping_zones', input);
+  for (const r of rates as object[]) await call('POST', '/shipping_rates', { zone_id: zone.id, ...r });
+  console.log(`shipping zone ${z.name} ${zone.id} (${rates.length} rates)`);
+}
+for (const t of fx.tax_rates ?? []) {
+  await call('POST', '/tax_rates', t);
+  console.log(`tax rate ${t.name} ${t.rate_bps}bps`);
 }
