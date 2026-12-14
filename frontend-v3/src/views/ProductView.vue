@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useProductStore } from '@/stores/product';
 import { useCartStore } from '@/stores/cart';
-import { formatMoney } from '@/lib/money';
+import { formatMoney } from '@/lib/core';
 import NotFoundView from './NotFoundView.vue';
 
 const props = defineProps<{ handle: string }>();
@@ -28,7 +28,11 @@ const variant = computed(() => product.value?.variants.find((v) => v.id === vari
 
 async function addToCart() {
   if (!variant.value) return;
-  await cart.addLine(variant.value.id, quantity.value);
+  try {
+    await cart.addLine(variant.value.id, quantity.value, variant.value.available);
+  } catch {
+    return; // cart.error is shown (quantity rules come from the wasm core)
+  }
   await router.push({ name: 'cart' });
 }
 </script>
@@ -45,12 +49,15 @@ async function addToCart() {
       </select>
     </label>
     <div v-if="variant" class="price" data-testid="product-price">{{ formatMoney(variant.price) }}</div>
+    <p v-if="variant && variant.available !== null" data-testid="stock">
+      {{ variant.available > 0 ? `${variant.available} in stock` : 'Sold out' }}
+    </p>
     <label>
       Quantity
       <input v-model.number="quantity" type="number" min="1" max="1000" name="quantity" aria-label="Quantity" />
     </label>
     <button type="button" :disabled="!variant || cart.loading" @click="addToCart">Add to cart</button>
-    <p v-if="cart.error" class="error">{{ cart.error }}</p>
+    <p v-if="cart.error" class="error" role="alert">{{ cart.error }}</p>
   </article>
   <p v-else-if="products.error" class="error">{{ products.error }}</p>
   <p v-else>Loading…</p>

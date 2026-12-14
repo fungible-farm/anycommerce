@@ -6,10 +6,12 @@ const api = vi.hoisted(() => ({
   cartCreate: vi.fn(),
   cartDetail: vi.fn(),
   cartItemAppend: vi.fn(),
+  cartLineSet: vi.fn(),
 }));
 vi.mock('@/api', async (orig) => ({ ...(await orig<typeof import('@/api')>()), api }));
 
 import { useCartStore, CART_ID_KEY } from '@/stores/cart';
+import { CoreError } from '@/lib/core';
 
 const money = (amount_minor: number) => ({ amount_minor, currency: 'USD' });
 const cart = (id: string, n = 0) => ({
@@ -70,5 +72,46 @@ describe('cart store', () => {
   it('load without a stored id does not hit the API', async () => {
     await useCartStore().load();
     expect(api.cartDetail).not.toHaveBeenCalled();
+  });
+
+  it('addLine rejects invalid quantities in the wasm core without calling the API', async () => {
+    const s = useCartStore();
+    await expect(s.addLine('v1', 0)).rejects.toBeInstanceOf(CoreError);
+    await expect(s.addLine('v1', 1.5)).rejects.toThrow('whole number');
+    await expect(s.addLine('v1', 3, 2)).rejects.toThrow('Only 2 available');
+    expect(api.cartCreate).not.toHaveBeenCalled();
+    expect(api.cartItemAppend).not.toHaveBeenCalled();
+    expect(s.error).toBe('Only 2 available');
+  });
+
+  it('addLine counts units already in the cart against stock', async () => {
+    localStorage.setItem(CART_ID_KEY, 'c1');
+    api.cartDetail.mockResolvedValue({ ...cart('c1', 2), lines: [{ variant_id: 'v1', quantity: 2 }] });
+    const s = useCartStore();
+    await s.load();
+    await expect(s.addLine('v1', 1, 2)).rejects.toThrow('Only 2 available');
+    expect(api.cartItemAppend).not.toHaveBeenCalled();
+  });
+
+  it('setQuantity → PATCH line (0 removes) after wasm validation', async () => {
+    localStorage.setItem(CART_ID_KEY, 'c1');
+    api.cartDetail.mockResolvedValue(cart('c1', 2));
+    api.cartLineSet.mockResolvedValue(cart('c1', 0));
+    const s = useCartStore();
+    await s.load();
+    await s.setQuantity('v1', 0);
+    expect(api.cartLineSet).toHaveBeenCalledWith('c1', 'v1', 0);
+    await expect(s.setQuantity('v1', -1)).rejects.toBeInstanceOf(CoreError);
+    expect(api.cartLineSet).toHaveBeenCalledOnce();
+  });
+
+  it('forget drops the cart (after checkout)', async () => {
+    localStorage.setItem(CART_ID_KEY, 'c1');
+    api.cartDetail.mockResolvedValue(cart('c1', 2));
+    const s = useCartStore();
+    await s.load();
+    s.forget();
+    expect(s.cart).toBeNull();
+    expect(localStorage.getItem(CART_ID_KEY)).toBeNull();
   });
 });
