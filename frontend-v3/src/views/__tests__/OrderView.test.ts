@@ -69,4 +69,31 @@ describe('OrderView: resume payment for a placed order', () => {
     await flushPromises();
     expect(useCheckoutStore().pendingOrder).toBeNull();
   });
+
+  it('a gift-card part-paid order keeps the awaiting-payment marker and offers "Pay now" for the rest', async () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_123');
+    localStorage.setItem(PENDING_ORDER_KEY, JSON.stringify({ cartId: 'c1', number: 1001 }));
+    api.cartOrder.mockResolvedValue(order('partially_paid', 2000));
+    api.paymentIntent.mockResolvedValue({ client_secret: 'pi_secret' });
+    const w = render();
+    await flushPromises();
+    expect(useCheckoutStore().pendingOrder).toEqual({ cartId: 'c1', number: 1001 });
+    expect(w.get('[data-testid="payment-status"]').text()).toBe('Partially paid');
+    expect(w.get('[data-testid="order-due"]').text()).toBe('$5.00');
+    const btn = w.get('[data-testid="pay-order"]');
+    expect(btn.text()).toBe('Pay $5.00 now');
+    await btn.trigger('click');
+    await flushPromises();
+    expect(api.paymentIntent).toHaveBeenCalledWith('o1');
+  });
+
+  it('a cancelled order clears the marker and offers no payment', async () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_123');
+    localStorage.setItem(PENDING_ORDER_KEY, JSON.stringify({ cartId: 'c1', number: 1001 }));
+    api.cartOrder.mockResolvedValue({ ...order('partially_paid', 2000), status: 'cancelled' });
+    const w = render();
+    await flushPromises();
+    expect(useCheckoutStore().pendingOrder).toBeNull();
+    expect(w.find('[data-testid="pay-order"]').exists()).toBe(false);
+  });
 });

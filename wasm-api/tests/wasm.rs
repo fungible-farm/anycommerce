@@ -104,3 +104,26 @@ fn checkout_state_machine_over_js() {
     let reach: Array = checkout_reachable(s).unwrap().dyn_into().unwrap();
     assert_eq!(reach.length(), 2);
 }
+
+#[wasm_bindgen_test]
+fn order_amount_due_is_money_or_null() {
+    // a full storefront Order: extra fields are ignored
+    let partly = json(
+        r#"{"id":"o1","number":1001,"status":"open","financial_status":"partially_paid",
+            "total":{"amount_minor":5000,"currency":"USD"},"paid":{"amount_minor":2000,"currency":"USD"},
+            "lines":[]}"#,
+    );
+    let due = order_amount_due(partly).unwrap();
+    assert!(is_plain_object(&due));
+    assert_eq!(get(&due, "amount_minor").as_f64(), Some(3000.0));
+    let paid = json(
+        r#"{"status":"open","financial_status":"paid",
+            "total":{"amount_minor":5000,"currency":"USD"},"paid":{"amount_minor":5000,"currency":"USD"}}"#,
+    );
+    assert!(order_amount_due(paid).unwrap().is_null());
+    let e = order_amount_due(json(r#"{"status":"open"}"#)).unwrap_err();
+    assert_eq!(
+        get(&e, "code").as_string().as_deref(),
+        Some("invalid_input")
+    );
+}

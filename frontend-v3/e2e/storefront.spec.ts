@@ -247,7 +247,7 @@ test('no shipping rate for the address: "we don\'t ship there", no way forward; 
   await expect(page.getByTestId('review').getByTestId('cart-shipping')).toHaveText(usd(intl.price_minor));
 });
 
-test('an unpaid order stays reachable: reloading /checkout and a link on every page lead back until paid', async ({ page }) => {
+test('an unpaid or part-paid order stays reachable: reloading /checkout and a link on every page lead back until paid', async ({ page }) => {
   await addToCart(page, rope.handle, 1);
   await toReview(page);
   await page.getByRole('button', { name: 'Place order' }).click();
@@ -275,11 +275,23 @@ test('an unpaid order stays reachable: reloading /checkout and a link on every p
       data: { shop: fx.shop.handle, email: fx.owner.email, password: ownerPassword },
     })
   ).json();
-  const paid = await page.request.post(`${admin}/orders/${ord.id}/transactions`, {
-    headers: { authorization: `Bearer ${token}` },
-    data: { event: { type: 'captured', amount_minor: ord.total.amount_minor }, reference: 'e2e bank transfer' },
-  });
-  expect(paid.ok()).toBe(true);
+  const capture = (amount_minor: number) =>
+    page.request.post(`${admin}/orders/${ord.id}/transactions`, {
+      headers: { authorization: `Bearer ${token}` },
+      data: { event: { type: 'captured', amount_minor }, reference: 'e2e bank transfer' },
+    });
+
+  // part-paid (as when a gift card covers part of it): still awaiting payment, the rest is due
+  expect((await capture(100)).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('payment-status')).toHaveText('Partially paid');
+  await expect(page.getByTestId('order-due')).toHaveText(usd(ord.total.amount_minor - 100));
+  await page.goto('/');
+  await expect(page.getByTestId('pending-order')).toContainText(`Order #${number}`);
+  await page.getByTestId('pending-order').getByRole('link').click();
+  await expect(page).toHaveURL(orderUrl);
+
+  expect((await capture(ord.total.amount_minor - 100)).ok()).toBe(true);
   await page.reload();
   await expect(page.getByTestId('payment-status')).toHaveText('Paid');
   await page.goto('/');

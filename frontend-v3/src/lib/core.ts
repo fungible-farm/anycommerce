@@ -1,8 +1,9 @@
 // Typed facade over the Rust/wasm domain core (wasm-api, wasm-pack --target bundler).
-// Money, cart quantity rules, address/email validation and the checkout state machine live in Rust;
+// Money, cart quantity rules, address/email validation, the checkout state machine and the placed-order
+// "payment outstanding" rule live in Rust;
 // this file only adds TypeScript types and turns thrown `{code, field, message}` objects into CoreError.
 import * as core from '@wasm/anycommerce_wasm.js';
-import type { Address, Money } from '@/types';
+import type { Address, Money, Order } from '@/types';
 
 export interface FieldError {
   code: string;
@@ -91,3 +92,8 @@ export const checkoutInit = (): CheckoutState => core.checkoutInit();
 export const checkoutApply = (s: CheckoutState, e: CheckoutEvent): CheckoutState =>
   call(() => core.checkoutApply(s, e));
 export const checkoutReachable = (s: CheckoutState): Step[] => core.checkoutReachable(s);
+
+/** What a placed order still owes, or null when it cannot take payment (paid, refunded, voided, cancelled…).
+ *  `pending`, `authorized` and `partially_paid` (e.g. a gift card covered part) with something left are due. */
+export const orderAmountDue = (o: Pick<Order, 'status' | 'financial_status' | 'total' | 'paid'>): Money | null =>
+  call(() => core.orderAmountDue(o)) ?? null;

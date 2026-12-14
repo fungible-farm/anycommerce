@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { api, ApiError } from '@/api';
-import { formatMoney, subtractMoney } from '@/lib/core';
+import { formatMoney, orderAmountDue, subtractMoney } from '@/lib/core';
 import { stripeKey, useCheckoutStore } from '@/stores/checkout';
 import type { Order } from '@/types';
 import StripePayment from '@/components/Checkout/StripePayment.vue';
@@ -20,8 +20,8 @@ const paidHere = ref(false);
 async function load(id: string) {
   try {
     order.value = await api.cartOrder(id);
-    const o = order.value;
-    if (o.financial_status !== 'pending' || o.status === 'cancelled') checkout.markOrderSettled(id);
+    // still awaiting payment (incl. gift-card part-paid) → keep the banner; otherwise it is settled
+    if (!orderAmountDue(order.value)) checkout.markOrderSettled(id);
   } catch (e) {
     if (e instanceof ApiError && e.isNotFound) notFound.value = true;
     else error.value = e instanceof Error ? e.message : String(e);
@@ -29,10 +29,10 @@ async function load(id: string) {
 }
 watch(() => props.cartId, load, { immediate: true });
 
-/** Resume payment: Stripe configured, order open and still payment-pending. */
-const canPay = computed(
-  () => !!stripeKey() && order.value?.financial_status === 'pending' && order.value.status !== 'cancelled' && !paidHere.value,
-);
+/** What the order still owes (Rust core: open + pending/authorized/partially_paid with something left). */
+const due = computed(() => (order.value ? orderAmountDue(order.value) : null));
+/** Resume payment: Stripe configured and something is still due. */
+const canPay = computed(() => !!stripeKey() && !!due.value && !paidHere.value);
 const returnUrl = computed(() => location.href);
 
 async function pay() {
@@ -56,7 +56,7 @@ async function onPaid() {
 }
 
 const paymentLabel = (o: Order) =>
-  ({ pending: 'Payment pending', authorized: 'Payment authorized', paid: 'Paid' })[o.financial_status] ??
+  ({ pending: 'Payment pending', authorized: 'Payment authorized', partially_paid: 'Partially paid', paid: 'Paid' } as Record<string, string>)[o.financial_status] ??
   o.financial_status.replace(/_/g, ' ');
 </script>
 
@@ -66,12 +66,14 @@ const paymentLabel = (o: Order) =>
     <h1>Thank you! Order #<span data-testid="order-number">{{ order.number }}</span></h1>
     <p>A confirmation will be sent to <strong>{{ order.email }}</strong>.</p>
     <p data-testid="payment-status" :class="order.financial_status">
-      {{ (paidHere || checkout.state.payment === 'paid') && order.financial_status === 'pending' ? 'Payment processing' : paymentLabel(order) }}
+      {{ (paidHere || checkout.state.payment === 'paid') && due ? 'Payment processing' : paymentLabel(order) }}
     </p>
     <div v-if="canPay" class="pay">
       <StripePayment v-if="clientSecret" :client-secret="clientSecret" :return-url="returnUrl"
         @paid="onPaid" @later="clientSecret = null" />
-      <button v-else type="button" data-testid="pay-order" :disabled="paying" @click="pay">Pay now</button>
+      <button v-else type="button" data-testid="pay-order" :disabled="paying" @click="pay">
+        {{ order.paid.amount_minor && due ? `Pay ${formatMoney(due)} now` : 'Pay now' }}
+      </button>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <table>

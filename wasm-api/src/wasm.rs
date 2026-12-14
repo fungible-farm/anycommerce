@@ -10,6 +10,7 @@ use crate::cart::{self, Line, QtyMode};
 use crate::checkout::{self, Checkout, Event};
 use crate::error::DomainError;
 use crate::money::{self, Money};
+use crate::order::{self, OrderPayment};
 
 type JsResult = Result<JsValue, JsValue>;
 
@@ -147,4 +148,13 @@ pub fn checkout_apply(state: JsValue, event: JsValue) -> JsResult {
 #[wasm_bindgen(js_name = checkoutReachable)]
 pub fn checkout_reachable(state: JsValue) -> JsResult {
     to_js(&checkout::reachable(&from_js(state)?))
+}
+
+// ---------------------------------------------------------------- order
+
+/// Amount still to collect on a placed order (`Money`), or `null` when it cannot take payment.
+/// Accepts the storefront `Order` as is (needs `status`, `financial_status`, `total`, `paid`).
+#[wasm_bindgen(js_name = orderAmountDue)]
+pub fn order_amount_due(o: JsValue) -> JsResult {
+    ok(order::amount_due(&from_js::<OrderPayment>(o)?))
 }

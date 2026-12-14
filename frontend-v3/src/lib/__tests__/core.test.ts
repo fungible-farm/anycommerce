@@ -87,3 +87,22 @@ describe('wasm core: checkout state machine', () => {
     );
   });
 });
+
+describe('wasm core: order amount due', () => {
+  const order = (status: string, financial_status: string, total: number, paid: number) => ({
+    status, financial_status, total: usd(total), paid: usd(paid),
+  });
+
+  it('is the unpaid rest of an open, payable order', () => {
+    expect(core.orderAmountDue(order('open', 'pending', 5000, 0))).toEqual(usd(5000));
+    expect(core.orderAmountDue(order('open', 'partially_paid', 5000, 2000))).toEqual(usd(3000));
+    expect(core.orderAmountDue(order('open', 'authorized', 5000, 0))).toEqual(usd(5000));
+  });
+
+  it('is null for settled, cancelled or fully paid orders', () => {
+    expect(core.orderAmountDue(order('open', 'paid', 5000, 5000))).toBeNull();
+    expect(core.orderAmountDue(order('open', 'refunded', 5000, 5000))).toBeNull();
+    expect(core.orderAmountDue(order('cancelled', 'partially_paid', 5000, 2000))).toBeNull();
+    expect(core.orderAmountDue(order('open', 'partially_paid', 5000, 5000))).toBeNull();
+  });
+});
