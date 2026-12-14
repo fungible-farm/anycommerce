@@ -14,11 +14,10 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    // dev + `vite preview` (preview inherits server.proxy): REST storefront API
     proxy: {
-      // Proxy API requests to backend during development
-      '/jsonapi': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
+      '/storefront': {
+        target: process.env.API_UPSTREAM || 'http://localhost:8080',
       },
     },
   },

@@ -12,7 +12,7 @@ install: install-wasm install-frontend
 install-wasm:
     @echo "📦 Installing Rust/WASM dependencies..."
     cd wasm-api && cargo fetch
-    @which wasm-pack || cargo install wasm-pack
+    @which wasm-pack || cargo install wasm-pack --locked
     @rustup target list --installed | grep -q wasm32-unknown-unknown || rustup target add wasm32-unknown-unknown
 
 # Install frontend dependencies
@@ -20,10 +20,9 @@ install-frontend:
     @echo "📦 Installing frontend dependencies..."
     cd frontend-v3 && npm install
 
-# Build WASM module
+# Build the Rust domain core for vite-plugin-wasm (frontend-v3 imports @wasm → wasm-api/pkg)
 build-wasm:
-    @echo "🦀 Building Rust/WASM module..."
-    cd wasm-api && wasm-pack build --target web --out-dir pkg
+    cd wasm-api && wasm-pack build --target bundler --release --out-dir pkg
 
 # Build frontend
 build-frontend: build-wasm
@@ -34,15 +33,56 @@ build-frontend: build-wasm
 build: build-wasm build-frontend
     @echo "✅ Build complete!"
 
-# Run WASM tests
+# Rust domain core: unit + proptest natively, then the wasm_bindgen boundary under node
 test-wasm:
-    @echo "🧪 Running Rust/WASM tests..."
-    cd wasm-api && cargo test
+    cd wasm-api && cargo test && wasm-pack test --node
+
+# vitest (loads the real wasm core) + type-check/build
+test-frontend: build-wasm
+    cd frontend-v3 && ([ -d node_modules ] || npm ci) && npm test && npm run build
+
+# ---- e2e: Vue storefront against the Rust API (fungible-farm/commercerack-backend) ----
+# BACKEND_DIR: backend checkout; CRK_DATABASE_URL: Postgres (db is dropped + recreated)
+
+# build + fresh DB + migrate + bootstrap + seed + serve backend on :8080 (background)
+[group('e2e')]
+e2e-backend:
+    cd frontend-v3 && ([ -d node_modules ] || npm ci)
+    BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}" scripts/e2e-backend.sh
+
+# stop the background backend started by e2e-backend
+[group('e2e')]
+e2e-backend-stop:
+    scripts/e2e-backend-stop.sh
+
+# playwright chromium + OS deps (CI; locally browsers are usually preinstalled)
+[group('e2e')]
+e2e-browsers:
+    cd frontend-v3 && ([ -d node_modules ] || npm ci) && npx playwright install --with-deps chromium
+
+# full e2e: backend up → build app → playwright → backend down
+[group('e2e')]
+e2e: build-wasm e2e-backend
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'just e2e-backend-stop' EXIT
+    cd frontend-v3 && npm run build && npx playwright test --trace off
+
+# optional: e2e through `rust-anything app capture`, then replay the cases on a fresh backend
+[group('e2e')]
+e2e-verify: build-wasm e2e-backend
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'just e2e-backend-stop' EXIT
+    (cd frontend-v3 && npm run build)
+    scripts/e2e-capture.sh
+    just e2e-backend-stop
+    BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}" scripts/e2e-replay.sh
 
 # Run frontend in development mode
 dev:
     @echo "🚀 Starting development server..."
-    @echo "Backend proxy configured for http://localhost:8080/jsonapi/"
+    @echo "Proxy: /storefront → ${API_UPSTREAM:-http://localhost:8080} (just e2e-backend)"
     cd frontend-v3 && npm run dev
 
 # Build and run Docker container
@@ -53,7 +93,7 @@ docker-build:
 # Run Docker container
 docker-run: docker-build
     @echo "🐳 Running Docker container..."
-    docker run -d -p 8000:80 --name anycommerce-v3 anycommerce-v3:latest
+    docker run -d -p 8000:80 -e API_UPSTREAM="${API_UPSTREAM:-http://host.docker.internal:8080}" --add-host host.docker.internal:host-gateway --name anycommerce-v3 anycommerce-v3:latest
     @echo "✅ Container running at http://localhost:8000"
 
 # Stop Docker container
@@ -79,10 +119,11 @@ fmt-frontend:
     @echo "🎨 Formatting frontend code..."
     cd frontend-v3 && npm run format || npx prettier --write "src/**/*.{ts,vue,js}"
 
-# Lint Rust code
+# Lint Rust code: rustfmt check + clippy on lib, tests and the wasm boundary (CI: `just lint-rust`)
 lint-rust:
-    @echo "🔍 Linting Rust code..."
-    cd wasm-api && cargo clippy -- -D warnings
+    cd wasm-api && cargo fmt --check
+    cd wasm-api && cargo clippy --all-targets -- -D warnings
+    cd wasm-api && cargo clippy --all-targets --target wasm32-unknown-unknown -- -D warnings
 
 # Run all checks
 check: test-wasm lint-rust
@@ -119,14 +160,13 @@ learn-project:
     @echo ""
     @echo "Technology Stack:"
     @echo "  • Frontend: Vue 3 + TypeScript + Vite"
-    @echo "  • API Layer: Rust + WebAssembly"
+    @echo "  • Domain core: Rust → WebAssembly (wasm-api)"
     @echo "  • State Management: Pinia"
     @echo "  • Containerization: Docker + nginx"
     @echo ""
     @echo "Key Directories:"
     @echo "  • frontend-v3/    - Vue3 frontend application"
-    @echo "  • wasm-api/       - Rust/WASM API layer"
-    @echo "  • legacy/         - Original jQuery codebase (reference)"
+    @echo "  • wasm-api/       - Rust domain core (money, cart, address, checkout)"
     @echo "  • .b00t/          - b00t methodology tools"
     @echo ""
     @echo "Quick Start:"
@@ -175,6 +215,40 @@ init: install build
     @echo "🎉 Project initialized successfully!"
     @echo ""
     @echo "Next steps:"
-    @echo "  1. Review the API_MIGRATION_PLAN.md"
+    @echo "  1. Read README.md"
     @echo "  2. Start development: just dev"
     @echo "  3. Or run in Docker: just docker-run"
+
+# ---- demo: Postgres 17 + Mailpit + Rust API + seeded catalog + storefront (compose.demo.yaml) ----
+
+# one command: build + start everything, wait for the seed, print URLs
+# BACKEND_DIR: backend checkout; DEMO_COMPOSE_OVERRIDE: optional extra compose file (e.g. proxy CA for builds)
+[group('demo')]
+demo:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}"
+    [ -f "$BACKEND_DIR/Dockerfile" ] || { echo "backend checkout not found at $BACKEND_DIR (set BACKEND_DIR)"; exit 1; }
+    scripts/demo-env.sh .env.demo
+    set -a; . ./.env.demo; set +a
+    dc() { docker compose -f compose.demo.yaml ${DEMO_COMPOSE_OVERRIDE:+-f "$DEMO_COMPOSE_OVERRIDE"} "$@"; }
+    dc up -d --build
+    dc wait seed >/dev/null || { dc logs setup api seed; exit 1; }
+    dc logs --no-log-prefix seed | tail -n 1
+    port="${DEMO_PORT:-8000}"
+    echo ""
+    echo "  storefront   http://localhost:$port"
+    echo "  API docs     http://localhost:${API_PORT:-8080}/docs   (admin: shop e2e · owner@e2e.test · password in .env.demo)"
+    echo "  mailpit      http://localhost:${MAILPIT_PORT:-8025}"
+    echo "  script       docs/demo.md · stop: just demo-down"
+
+# stop the demo and drop its database + .env.demo (`just demo-down keep` keeps both)
+[group('demo')]
+demo-down DATA="drop":
+    CRK_OWNER_PASSWORD=unused docker compose -f compose.demo.yaml down --remove-orphans {{ if DATA == "keep" { "" } else { "--volumes" } }}
+    {{ if DATA == "keep" { "" } else { "rm -f .env.demo" } }}
+
+# same demo without Docker: native backend + worker (e2e-backend) + vite preview on :4173
+[group('demo')]
+demo-native: build-wasm e2e-backend
+    cd frontend-v3 && npm run build && echo "storefront http://localhost:4173 · API docs http://localhost:8080/docs · order emails .e2e/mail/*.eml" && npx vite preview --host 127.0.0.1 --port 4173
