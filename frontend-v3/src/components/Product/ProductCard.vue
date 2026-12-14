@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Product } from '@/types';
-import { formatMoney } from '@/lib/money';
+import { formatMoney } from '@/lib/core';
 
 const props = defineProps<{ product: Product }>();
 const from = computed(() => props.product.variants[0]?.price);
