@@ -244,7 +244,7 @@ demo:
 demo-down DATA="drop":
     docker compose -f compose.demo.yaml down --remove-orphans {{ if DATA == "keep" { "" } else { "--volumes" } }}
 
-# same demo without Docker: native backend (e2e-backend) + vite preview on :4173
+# same demo without Docker: native backend + worker (e2e-backend) + vite preview on :4173
 [group('demo')]
 demo-native: build-wasm e2e-backend
-    cd frontend-v3 && npm run build && echo "storefront http://localhost:4173 · API docs http://localhost:8080/docs" && npx vite preview --host 127.0.0.1 --port 4173
+    cd frontend-v3 && npm run build && echo "storefront http://localhost:4173 · API docs http://localhost:8080/docs · order emails .e2e/mail/*.eml" && npx vite preview --host 127.0.0.1 --port 4173

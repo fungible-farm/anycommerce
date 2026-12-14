@@ -2,7 +2,8 @@
 # Build + fresh DB + migrate + bootstrap + serve (background) + seed the CommerceRack API for e2e.
 # Env: BACKEND_DIR (../commercerack-backend), CRK_DATABASE_URL (postgres://postgres@127.0.0.1:5432/crk_e2e),
 #      E2E_API_PORT (8080, else $PORT), E2E_FIXTURE (frontend-v3/e2e/fixtures/catalog.json),
-#      E2E_STATE_DIR (.e2e). Synthetic data only.
+#      E2E_STATE_DIR (.e2e), CRK_SMTP_URL (file://$E2E_STATE_DIR/mail: one .eml per message; the e2e
+#      suite reads them). Also starts `commercerack worker` (outbox relay → order emails). Synthetic data only.
 # --foreground: seed on a private port, then serve on E2E_API_PORT in the foreground
 #               (for `rust-anything app replay --build`, which owns the server's lifecycle).
 set -euo pipefail
@@ -38,6 +39,12 @@ CRK_OWNER_PASSWORD=$(fx owner.password) "$bin" bootstrap \
 echo "▶ serve on $CRK_BIND (log $state/backend.log)"
 RUST_LOG=${RUST_LOG:-warn} nohup "$bin" serve >"$state/backend.log" 2>&1 &
 echo $! >"$state/backend.pid"
+
+export CRK_SMTP_URL=${CRK_SMTP_URL:-file://$state/mail}
+case $CRK_SMTP_URL in file://*) rm -rf "${CRK_SMTP_URL#file://}"; mkdir -p "${CRK_SMTP_URL#file://}" ;; esac
+echo "▶ worker → $CRK_SMTP_URL (log $state/worker.log)"
+RUST_LOG=${RUST_LOG:-warn} nohup "$bin" worker >"$state/worker.log" 2>&1 &
+echo $! >"$state/worker.pid"
 for _ in $(seq 1 60); do curl -fs "http://127.0.0.1:$port/healthz" >/dev/null && break; sleep 0.5; done
 curl -fs "http://127.0.0.1:$port/healthz" >/dev/null || { cat "$state/backend.log"; exit 1; }
 

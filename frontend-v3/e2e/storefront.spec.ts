@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const fx = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/catalog.json', import.meta.url)), 'utf8'));
@@ -15,6 +16,41 @@ const red = rope.variants[0];
 const collection = fx.collections[0];
 const [standard, express] = fx.shipping_zones[0].rates;
 const ilTax = fx.tax_rates[0];
+
+/** Mail captured by `commercerack worker` with CRK_SMTP_URL=file://… (scripts/e2e-backend.sh). */
+const mailDir = process.env.E2E_MAIL_DIR ?? fileURLToPath(new URL('../../.e2e/mail', import.meta.url));
+const mails = (): string[] =>
+  existsSync(mailDir)
+    ? readdirSync(mailDir).filter((f) => f.endsWith('.eml')).map((f) => readFileSync(join(mailDir, f), 'utf8'))
+    : [];
+
+const shopper = {
+  email: 'shopper@example.com', first: 'Ada', last: 'Lovelace', line1: '1 Main St', city: 'Springfield',
+  country: 'US', region: 'IL', postal: '62701',
+};
+type Shopper = typeof shopper;
+
+async function fillContact(page: Page, s: Partial<Shopper> = {}) {
+  const a = { ...shopper, ...s };
+  await page.getByLabel('Email').fill(a.email);
+  await page.getByLabel('First name').fill(a.first);
+  await page.getByLabel('Last name').fill(a.last);
+  await page.getByLabel('Address', { exact: true }).fill(a.line1);
+  await page.getByLabel('City').fill(a.city);
+  await page.getByLabel('Country').selectOption(a.country);
+  if (a.region) await page.getByLabel('State / province').selectOption(a.region);
+  await page.getByLabel('Postal code').fill(a.postal);
+  await page.getByRole('button', { name: 'Continue to shipping' }).click();
+}
+
+/** Cart → checkout → contact → first rate → review. */
+async function toReview(page: Page, s: Partial<Shopper> = {}) {
+  await page.getByTestId('checkout-link').click();
+  await fillContact(page, s);
+  await page.getByTestId('shipping-rates').getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Continue to review' }).click();
+  await expect(page.getByTestId('review')).toBeVisible();
+}
 
 async function addToCart(page: Page, handle: string, qty = 1) {
   await page.goto(`/products/${handle}`);
@@ -167,4 +203,17 @@ test('full checkout: contact → shipping rate → tax → place order → confi
   // the confirmation is a stable URL (cart id = capability)
   await page.reload();
   await expect(page.getByTestId('order-total')).toHaveText(usd(total));
+});
+
+test('placing an order sends the confirmation email (worker → SMTP)', async ({ page }) => {
+  await addToCart(page, rope.handle, 1);
+  await toReview(page, { email: 'mail-check@example.com' });
+  await page.getByRole('button', { name: 'Place order' }).click();
+  const number = await page.getByTestId('order-number').textContent();
+  await expect
+    .poll(() => mails().some((m) => m.includes('mail-check@example.com') && m.includes(`${number}`)), {
+      timeout: 15_000,
+      message: `order #${number} email in ${mailDir}`,
+    })
+    .toBe(true);
 });

@@ -7,7 +7,7 @@ on the Rust CommerceRack API. Synthetic data only (`frontend-v3/e2e/fixtures/cat
 
 ```sh
 git clone https://github.com/fungible-farm/commercerack-backend ../commercerack-backend   # or BACKEND_DIR=…
-just demo          # postgres:17 + mailpit + api (migrate, bootstrap) + seed + storefront, prints URLs
+just demo          # postgres:17 + mailpit + api + worker (migrate, bootstrap) + seed + storefront, prints URLs
 just demo-down     # stop + drop the demo database (just demo-down keep: keep it)
 ```
 
@@ -45,8 +45,10 @@ and serves the build with `vite preview` on http://localhost:4173 (API docs on :
 6. **Place order** (30 s). *Place order* → `POST /carts/{id}/checkout` → confirmation at `/orders/{cartId}`
    (order number from 1001, lines, totals, *Payment pending* without Stripe). Reload: the URL is stable
    (the cart id is the guest's capability). The cart badge is back to 0.
-7. **Order email** (15 s). Open Mailpit. The API is configured with `CRK_SMTP_URL=smtp://mailpit:1025`; the
-   order confirmation appears here once the backend's email module is enabled on the backend branch in use.
+7. **Order email** (15 s). Open Mailpit (http://localhost:8025): *Order #1001 confirmed* is there. Checkout wrote an
+   `order.created` event to the outbox in the same transaction; the `worker` service (`commercerack worker`)
+   relayed it to the job queue and sent it over SMTP to Mailpit. Step 8's fulfill sends *shipped* the same way.
+   (`just demo-native` writes the mails as `.eml` files to `.e2e/mail/` instead.)
 8. **Admin API via Scalar** (60 s). http://localhost:8000/docs → `POST /admin/api/v1/auth/login`
    `{"shop":"e2e","email":"owner@e2e.test","password":"e2e-owner-password"}` → copy `token` → *Authorize*
    (Bearer). `GET /admin/api/v1/orders` shows the order; `POST /orders/{id}/transactions` records a manual

@@ -1,7 +1,7 @@
 # One-command demo: `just demo` (or `docker compose -f compose.demo.yaml up -d --build`).
 #   storefront  http://localhost:${DEMO_PORT:-8000}        Vue 3 + Rust/wasm core, nginx → api
 #   api docs    http://localhost:${DEMO_PORT:-8000}/docs   Scalar (admin + storefront OpenAPI)
-#   mailpit     http://localhost:8025                      captures outgoing email (SMTP mailpit:1025)
+#   mailpit     http://localhost:8025                      order emails sent by `worker` (SMTP mailpit:1025)
 # Backend: fungible-farm/commercerack-backend checked out at ${BACKEND_DIR:-../commercerack-backend}.
 # Synthetic data only (frontend-v3/e2e/fixtures/catalog.json). Stripe is optional: see docs/demo.md.
 name: anycommerce-demo
@@ -54,15 +54,24 @@ services:
       <<: *db-env
       CRK_BIND: 0.0.0.0:8080
       CRK_CORS_ORIGINS: http://localhost:${DEMO_PORT:-8000}
-      # email (picked up once the backend ships order mail; Mailpit accepts anything on :1025)
-      CRK_SMTP_URL: smtp://mailpit:1025
-      CRK_MAIL_FROM: Demo Pet Shop <shop@demo.test>
       # payments: mounted only when STRIPE_SECRET_KEY is non-empty (commercerack-payments)
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RUST_LOG: ${RUST_LOG:-info}
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  # outbox relay → email jobs (order confirmation / payment received / shipped) → Mailpit
+  worker:
+    build: *backend-build
+    command: ["worker"]
+    environment:
+      <<: *db-env
+      CRK_SMTP_URL: smtp://mailpit:1025
+      CRK_MAIL_FROM: Demo Pet Shop <shop@demo.test>
+      RUST_LOG: ${RUST_LOG:-info}
     depends_on:
       setup: { condition: service_completed_successfully }
       mailpit: { condition: service_started }
