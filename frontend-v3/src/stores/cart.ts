@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { api, ApiError } from '@/api';
 import { validateQuantity } from '@/lib/core';
 import type { Cart } from '@/types';
+import { useCheckoutStore } from './checkout';
 
 export const CART_ID_KEY = 'crk.cartId';
 
@@ -47,6 +48,7 @@ export const useCartStore = defineStore('cart', {
       this.error = null;
       try {
         this.cart = await f();
+        useCheckoutStore().cartChanged(); // quoted rates/totals in an ongoing checkout are now stale
       } catch (e) {
         this.error = message(e);
         throw e;

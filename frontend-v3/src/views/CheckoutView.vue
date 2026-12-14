@@ -30,6 +30,7 @@ onMounted(async () => {
   if (checkout.step === 'cart' && cart.isEmpty && checkout.pendingOrder)
     return router.replace({ name: 'order', params: { cartId: checkout.pendingOrder.cartId } });
   if (checkout.step === 'cart' || checkout.step === 'done') checkout.begin();
+  if (checkout.step === 'cart') router.replace({ name: 'cart' }); // empty cart: nothing to check out
 });
 
 watch(

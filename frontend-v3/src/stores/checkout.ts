@@ -91,6 +91,14 @@ export const useCheckoutStore = defineStore('checkout', {
       this.apply({ type: 'begin', item_count: useCartStore().itemCount });
     },
 
+    /** The cart was edited: an ongoing checkout (past cart, no order yet) goes back through contact/shipping
+     *  so rates and totals are quoted again. Edits outside checkout or to a new cart after an order are not events. */
+    cartChanged() {
+      if (this.state.step === 'cart' || this.state.order_id) return;
+      this.apply({ type: 'cart_changed' });
+      this.rates = [];
+    },
+
     goTo(step: Step) {
       this.apply({ type: 'go_to', step });
     },

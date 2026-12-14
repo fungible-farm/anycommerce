@@ -274,3 +274,26 @@ test('an unpaid order stays reachable: reloading /checkout and a link on every p
   await page.goto('/');
   await expect(page.getByTestId('pending-order')).toHaveCount(0);
 });
+
+test('editing the cart mid-checkout sends the shopper back through shipping; an emptied cart cannot be ordered', async ({ page }) => {
+  await addToCart(page, rope.handle, 1);
+  await toReview(page);
+  await page.getByTestId('cart-link').click();
+  await page.getByTestId('line-qty').fill('3');
+  await page.getByTestId('line-qty').press('Enter');
+  await expect(page.getByTestId('cart-subtotal')).toHaveText(usd(red.price_minor * 3));
+
+  await page.getByTestId('checkout-link').click();
+  await expect(page.getByLabel('Email')).toHaveValue(shopper.email); // contact kept
+  await page.getByRole('button', { name: 'Continue to shipping' }).click();
+  await expect(page.getByTestId('shipping-rates').getByRole('radio').first()).toBeChecked();
+  await page.getByRole('button', { name: 'Continue to review' }).click();
+  await expect(page.getByTestId('review').getByTestId('cart-subtotal')).toHaveText(usd(red.price_minor * 3));
+
+  await page.getByTestId('cart-link').click();
+  await page.getByRole('button', { name: `Remove ${rope.title}` }).click();
+  await expect(page.getByTestId('cart-empty')).toBeVisible();
+  await page.goto('/checkout');
+  await expect(page.getByRole('button', { name: 'Place order' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/cart$/);
+});

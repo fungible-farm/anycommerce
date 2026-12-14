@@ -5,6 +5,7 @@ import { ApiError } from '@/api';
 const api = vi.hoisted(() => ({
   cartDetail: vi.fn(),
   cartUpdate: vi.fn(),
+  cartLineSet: vi.fn(),
   shippingRates: vi.fn(),
   checkout: vi.fn(),
   paymentIntent: vi.fn(),
@@ -221,5 +222,49 @@ describe('checkout store (wasm state machine + REST)', () => {
     s.completePayment('paid');
     expect(s.pendingOrder).toBeNull();
     expect(localStorage.getItem(PENDING_ORDER_KEY)).toBeNull();
+  });
+
+  it('editing the cart mid-checkout dispatches cart_changed: back to cart, rate dropped, contact kept', async () => {
+    const s = await atShipping();
+    await s.selectRate('r1');
+    expect(s.step).toBe('payment');
+    api.cartLineSet.mockResolvedValue(cart(3));
+    await useCartStore().setQuantity('v1', 3);
+    expect(s.step).toBe('cart');
+    expect(s.state.shipping_selected).toBe(false);
+    expect(s.state.shipping_rate_id).toBeNull();
+    expect(s.state.email).toBe('ada@example.com');
+    expect(s.error).toBeNull();
+    s.begin(); // back on /checkout: contact is prefilled, rates are quoted again
+    expect(s.step).toBe('contact');
+  });
+
+  it('cart edits outside checkout or after an order are not checkout events', async () => {
+    localStorage.setItem(CART_ID_KEY, 'c1');
+    api.cartDetail.mockResolvedValue(cart());
+    await useCartStore().load();
+    const s = useCheckoutStore();
+    api.cartLineSet.mockResolvedValue(cart(2));
+    await useCartStore().setQuantity('v1', 2);
+    expect([s.step, s.error]).toEqual(['cart', null]);
+
+    const placed = await atShipping();
+    await placed.selectRate('r1');
+    api.checkout.mockResolvedValue({ id: 'o1', number: 1001 });
+    await placed.placeOrder();
+    expect(placed.step).toBe('done');
+    api.cartDetail.mockResolvedValue(cart());
+    localStorage.setItem(CART_ID_KEY, 'c2');
+    await useCartStore().load();
+    await useCartStore().setQuantity('v1', 2);
+    expect([placed.step, placed.error]).toEqual(['done', null]);
+  });
+
+  it('a failed cart edit is not a change', async () => {
+    const s = await atShipping();
+    await s.selectRate('r1');
+    api.cartLineSet.mockRejectedValue(new ApiError(409, 'conflict', 'only 1 available'));
+    await useCartStore().setQuantity('v1', 3).catch(() => undefined);
+    expect(s.step).toBe('payment');
   });
 });
