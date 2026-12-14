@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
 # Build + fresh DB + migrate + bootstrap + serve (background) + seed the CommerceRack API for e2e.
 # Env: BACKEND_DIR (../commercerack-backend), CRK_DATABASE_URL (postgres://postgres@127.0.0.1:5432/crk_e2e),
-#      E2E_API_PORT (8080), E2E_FIXTURE (frontend-v3/e2e/fixtures/catalog.json). Synthetic data only.
+#      E2E_API_PORT (8080, else $PORT), E2E_FIXTURE (frontend-v3/e2e/fixtures/catalog.json),
+#      E2E_STATE_DIR (.e2e). Synthetic data only.
+# --foreground: seed on a private port, then serve on E2E_API_PORT in the foreground
+#               (for `rust-anything app replay --build`, which owns the server's lifecycle).
 set -euo pipefail
+fg=false; [ "${1:-}" = --foreground ] && fg=true
 root=$(cd "$(dirname "$0")/.." && pwd)
 backend=$(cd "${BACKEND_DIR:-$root/../commercerack-backend}" && pwd)
 export CRK_DATABASE_URL=${CRK_DATABASE_URL:-postgres://postgres@127.0.0.1:5432/crk_e2e}
-port=${E2E_API_PORT:-8080}
+port=${E2E_API_PORT:-${PORT:-8080}}
+serve_port=$port; $fg && port=$((port + 1000))
 export CRK_BIND=127.0.0.1:$port
 fixture=${E2E_FIXTURE:-$root/frontend-v3/e2e/fixtures/catalog.json}
-state=$root/.e2e
+state=${E2E_STATE_DIR:-$root/.e2e}
 mkdir -p "$state"
 
-"$root/scripts/e2e-backend-stop.sh" >/dev/null 2>&1 || true
+E2E_STATE_DIR=$state "$root/scripts/e2e-backend-stop.sh" >/dev/null 2>&1 || true
 
 echo "▶ build $backend"
-(cd "$backend" && cargo build -q -p commercerack-server)
+(cd "$backend" && cargo build -q -p commercerack-server) >&2
 bin=${CARGO_TARGET_DIR:-$backend/target}/debug/commercerack-server
 
 db=${CRK_DATABASE_URL##*/}; db=${db%%\?*}
@@ -38,4 +43,9 @@ curl -fs "http://127.0.0.1:$port/healthz" >/dev/null || { cat "$state/backend.lo
 
 echo "▶ seed $fixture"
 (cd "$root/frontend-v3" && API_URL="http://127.0.0.1:$port" npx tsx e2e/seed.ts "$fixture")
+if $fg; then
+  E2E_STATE_DIR=$state "$root/scripts/e2e-backend-stop.sh"
+  echo "▶ serve on 127.0.0.1:$serve_port (foreground)"
+  CRK_BIND=127.0.0.1:$serve_port RUST_LOG=${RUST_LOG:-warn} exec "$bin" serve
+fi
 echo "✓ backend ready on http://127.0.0.1:$port (stop: just e2e-backend-stop)"

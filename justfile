@@ -39,10 +39,52 @@ test-wasm:
     @echo "🧪 Running Rust/WASM tests..."
     cd wasm-api && cargo test
 
+# vitest unit tests + type-check/build (frontend no longer needs the wasm pkg)
+test-frontend:
+    cd frontend-v3 && ([ -d node_modules ] || npm ci) && npm test && npm run build
+
+# ---- e2e: Vue storefront against the Rust API (fungible-farm/commercerack-backend) ----
+# BACKEND_DIR: backend checkout; CRK_DATABASE_URL: Postgres (db is dropped + recreated)
+
+# build + fresh DB + migrate + bootstrap + seed + serve backend on :8080 (background)
+[group('e2e')]
+e2e-backend:
+    cd frontend-v3 && ([ -d node_modules ] || npm ci)
+    BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}" scripts/e2e-backend.sh
+
+# stop the background backend started by e2e-backend
+[group('e2e')]
+e2e-backend-stop:
+    scripts/e2e-backend-stop.sh
+
+# playwright chromium + OS deps (CI; locally browsers are usually preinstalled)
+[group('e2e')]
+e2e-browsers:
+    cd frontend-v3 && npx playwright install --with-deps chromium
+
+# full e2e: backend up → build app → playwright → backend down
+[group('e2e')]
+e2e: e2e-backend
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'just e2e-backend-stop' EXIT
+    cd frontend-v3 && npm run build && npx playwright test --trace off
+
+# optional: e2e through `rust-anything app capture`, then replay the cases on a fresh backend
+[group('e2e')]
+e2e-verify: e2e-backend
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'just e2e-backend-stop' EXIT
+    (cd frontend-v3 && npm run build)
+    scripts/e2e-capture.sh
+    just e2e-backend-stop
+    BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}" scripts/e2e-replay.sh
+
 # Run frontend in development mode
 dev:
     @echo "🚀 Starting development server..."
-    @echo "Backend proxy configured for http://localhost:8080/jsonapi/"
+    @echo "Proxy: /storefront → ${API_UPSTREAM:-http://localhost:8080} (just e2e-backend)"
     cd frontend-v3 && npm run dev
 
 # Build and run Docker container
