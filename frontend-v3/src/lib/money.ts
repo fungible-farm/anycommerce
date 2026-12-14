@@ -1,4 +1,4 @@
-import type { Money } from '@/types';
+import type { Money } from '../types';
 
 /** Minor-unit exponent from Intl (USD 2, JPY 0, KWD 3). */
 export function currencyExponent(currency: string): number {
