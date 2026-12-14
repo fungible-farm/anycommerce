@@ -18,11 +18,21 @@ pub struct DomainError {
 
 impl DomainError {
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self { code, field: None, message: message.into(), details: Vec::new() }
+        Self {
+            code,
+            field: None,
+            message: message.into(),
+            details: Vec::new(),
+        }
     }
 
     pub fn field(field: &'static str, code: &'static str, message: impl Into<String>) -> Self {
-        Self { code, field: Some(field), message: message.into(), details: Vec::new() }
+        Self {
+            code,
+            field: Some(field),
+            message: message.into(),
+            details: Vec::new(),
+        }
     }
 
     #[must_use]

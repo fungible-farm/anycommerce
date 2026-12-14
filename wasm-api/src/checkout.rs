@@ -47,7 +47,10 @@ pub enum Event {
     /// Cart → Contact. The cart must have at least one item.
     Begin { item_count: i64 },
     /// Contact → Shipping. Validates + normalizes email and address.
-    SubmitContact { email: String, shipping_address: Address },
+    SubmitContact {
+        email: String,
+        shipping_address: Address,
+    },
     /// Shipping → Payment. `rate_id` must be one of `available` (the rates quoted for the cart's address).
     /// No quote means "we don't ship there", unless `ships_free` (the shop has no rates configured at all),
     /// where `rate_id` must be `None`.
@@ -68,7 +71,10 @@ pub enum Event {
 }
 
 fn bad_step(state: &Checkout, ev: &str) -> DomainError {
-    DomainError::new("invalid_transition", format!("{ev} is not allowed at step {:?}", state.step))
+    DomainError::new(
+        "invalid_transition",
+        format!("{ev} is not allowed at step {:?}", state.step),
+    )
 }
 
 pub fn apply(state: &Checkout, event: Event) -> Result<Checkout> {
@@ -85,7 +91,10 @@ pub fn apply(state: &Checkout, event: Event) -> Result<Checkout> {
             }
             s.step = Contact;
         }
-        Event::SubmitContact { email, shipping_address } => {
+        Event::SubmitContact {
+            email,
+            shipping_address,
+        } => {
             if s.step != Contact {
                 return Err(bad_step(state, "submit_contact"));
             }
@@ -96,7 +105,9 @@ pub fn apply(state: &Checkout, event: Event) -> Result<Checkout> {
                 errs.extend(e.iter().cloned());
             }
             if let Some(first) = errs.first() {
-                return Err(DomainError::new("invalid_contact", first.message.clone()).with_details(errs));
+                return Err(
+                    DomainError::new("invalid_contact", first.message.clone()).with_details(errs)
+                );
             }
             let addr = addr.expect("checked");
             if s.shipping_address.as_ref() != Some(&addr) {
@@ -107,19 +118,37 @@ pub fn apply(state: &Checkout, event: Event) -> Result<Checkout> {
             s.shipping_address = Some(addr);
             s.step = Shipping;
         }
-        Event::SelectRate { rate_id, available, ships_free } => {
+        Event::SelectRate {
+            rate_id,
+            available,
+            ships_free,
+        } => {
             if s.step != Shipping {
                 return Err(bad_step(state, "select_rate"));
             }
             match &rate_id {
                 None if available.is_empty() && ships_free => {}
                 None if available.is_empty() => {
-                    return Err(DomainError::field("shipping_rate_id", "no_shipping", "We don't ship to this address"))
+                    return Err(DomainError::field(
+                        "shipping_rate_id",
+                        "no_shipping",
+                        "We don't ship to this address",
+                    ))
                 }
-                None => return Err(DomainError::field("shipping_rate_id", "required", "Choose a shipping method")),
+                None => {
+                    return Err(DomainError::field(
+                        "shipping_rate_id",
+                        "required",
+                        "Choose a shipping method",
+                    ))
+                }
                 Some(r) if available.contains(r) => {}
                 Some(_) => {
-                    return Err(DomainError::field("shipping_rate_id", "invalid_rate", "That shipping method is not available"))
+                    return Err(DomainError::field(
+                        "shipping_rate_id",
+                        "invalid_rate",
+                        "That shipping method is not available",
+                    ))
                 }
             }
             s.shipping_rate_id = rate_id;
@@ -190,11 +219,15 @@ mod tests {
     }
 
     fn contact() -> Event {
-        Event::SubmitContact { email: "ada@example.com".into(), shipping_address: addr() }
+        Event::SubmitContact {
+            email: "ada@example.com".into(),
+            shipping_address: addr(),
+        }
     }
 
     fn run(evs: Vec<Event>) -> Result<Checkout> {
-        evs.into_iter().try_fold(Checkout::default(), |s, e| apply(&s, e))
+        evs.into_iter()
+            .try_fold(Checkout::default(), |s, e| apply(&s, e))
     }
 
     #[test]
@@ -202,9 +235,17 @@ mod tests {
         let s = run(vec![
             Event::Begin { item_count: 2 },
             contact(),
-            Event::SelectRate { rate_id: Some("r1".into()), available: vec!["r1".into()], ships_free: false },
-            Event::OrderPlaced { order_id: "o1".into() },
-            Event::Complete { payment: PaymentStatus::Pending },
+            Event::SelectRate {
+                rate_id: Some("r1".into()),
+                available: vec!["r1".into()],
+                ships_free: false,
+            },
+            Event::OrderPlaced {
+                order_id: "o1".into(),
+            },
+            Event::Complete {
+                payment: PaymentStatus::Pending,
+            },
         ])
         .unwrap();
         assert_eq!(s.step, Done);
@@ -215,28 +256,50 @@ mod tests {
 
     #[test]
     fn empty_cart_cannot_begin() {
-        assert_eq!(run(vec![Event::Begin { item_count: 0 }]).unwrap_err().code, "empty_cart");
+        assert_eq!(
+            run(vec![Event::Begin { item_count: 0 }]).unwrap_err().code,
+            "empty_cart"
+        );
     }
 
     #[test]
     fn contact_errors_carry_field_details() {
         let s = run(vec![Event::Begin { item_count: 1 }]).unwrap();
-        let e = apply(&s, Event::SubmitContact { email: "nope".into(), shipping_address: Address::default() }).unwrap_err();
+        let e = apply(
+            &s,
+            Event::SubmitContact {
+                email: "nope".into(),
+                shipping_address: Address::default(),
+            },
+        )
+        .unwrap_err();
         assert_eq!(e.code, "invalid_contact");
         let fields: Vec<_> = e.details.iter().filter_map(|d| d.field).collect();
-        assert!(fields.contains(&"email") && fields.contains(&"line1") && fields.contains(&"country"));
-        assert_eq!(apply(&s, contact()).unwrap().shipping_address.unwrap().region, "IL");
+        assert!(
+            fields.contains(&"email") && fields.contains(&"line1") && fields.contains(&"country")
+        );
+        assert_eq!(
+            apply(&s, contact())
+                .unwrap()
+                .shipping_address
+                .unwrap()
+                .region,
+            "IL"
+        );
     }
 
     #[test]
     fn rate_selection_rules() {
         let s = run(vec![Event::Begin { item_count: 1 }, contact()]).unwrap();
         let pick = |r: Option<&str>, avail: &[&str]| {
-            apply(&s, Event::SelectRate {
-                rate_id: r.map(Into::into),
-                available: avail.iter().map(|a| a.to_string()).collect(),
-                ships_free: false,
-            })
+            apply(
+                &s,
+                Event::SelectRate {
+                    rate_id: r.map(Into::into),
+                    available: avail.iter().map(|a| a.to_string()).collect(),
+                    ships_free: false,
+                },
+            )
         };
         assert_eq!(pick(None, &["r1"]).unwrap_err().code, "required");
         assert_eq!(pick(Some("r2"), &["r1"]).unwrap_err().code, "invalid_rate");
@@ -248,16 +311,45 @@ mod tests {
     #[test]
     fn no_rates_for_the_address_blocks_unless_the_shop_ships_free() {
         let s = run(vec![Event::Begin { item_count: 1 }, contact()]).unwrap();
-        let e = apply(&s, Event::SelectRate { rate_id: None, available: vec![], ships_free: false }).unwrap_err();
+        let e = apply(
+            &s,
+            Event::SelectRate {
+                rate_id: None,
+                available: vec![],
+                ships_free: false,
+            },
+        )
+        .unwrap_err();
         assert_eq!((e.code, e.field), ("no_shipping", Some("shipping_rate_id")));
         assert_eq!(e.message, "We don't ship to this address");
-        let free = apply(&s, Event::SelectRate { rate_id: None, available: vec![], ships_free: true }).unwrap();
-        assert_eq!((free.step, free.shipping_rate_id, free.shipping_selected), (Payment, None, true));
+        let free = apply(
+            &s,
+            Event::SelectRate {
+                rate_id: None,
+                available: vec![],
+                ships_free: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            (free.step, free.shipping_rate_id, free.shipping_selected),
+            (Payment, None, true)
+        );
         // a shop that ships free but quotes rates still needs a choice
-        let e = apply(&s, Event::SelectRate { rate_id: None, available: vec!["r1".into()], ships_free: true });
+        let e = apply(
+            &s,
+            Event::SelectRate {
+                rate_id: None,
+                available: vec!["r1".into()],
+                ships_free: true,
+            },
+        );
         assert_eq!(e.unwrap_err().code, "required");
         // `ships_free` is optional in JSON (defaults to false)
-        let ev: Event = serde_json::from_value(serde_json::json!({"type": "select_rate", "rate_id": null, "available": []})).unwrap();
+        let ev: Event = serde_json::from_value(
+            serde_json::json!({"type": "select_rate", "rate_id": null, "available": []}),
+        )
+        .unwrap();
         assert_eq!(apply(&s, ev).unwrap_err().code, "no_shipping");
     }
 
@@ -265,9 +357,32 @@ mod tests {
     fn out_of_order_events_rejected() {
         let s = Checkout::default();
         assert_eq!(apply(&s, contact()).unwrap_err().code, "invalid_transition");
-        assert_eq!(apply(&s, Event::OrderPlaced { order_id: "o".into() }).unwrap_err().code, "invalid_transition");
-        assert_eq!(apply(&s, Event::Complete { payment: PaymentStatus::Paid }).unwrap_err().code, "invalid_transition");
-        assert_eq!(apply(&s, Event::GoTo { step: Payment }).unwrap_err().code, "invalid_transition");
+        assert_eq!(
+            apply(
+                &s,
+                Event::OrderPlaced {
+                    order_id: "o".into()
+                }
+            )
+            .unwrap_err()
+            .code,
+            "invalid_transition"
+        );
+        assert_eq!(
+            apply(
+                &s,
+                Event::Complete {
+                    payment: PaymentStatus::Paid
+                }
+            )
+            .unwrap_err()
+            .code,
+            "invalid_transition"
+        );
+        assert_eq!(
+            apply(&s, Event::GoTo { step: Payment }).unwrap_err().code,
+            "invalid_transition"
+        );
     }
 
     #[test]
@@ -275,14 +390,27 @@ mod tests {
         let s = run(vec![
             Event::Begin { item_count: 1 },
             contact(),
-            Event::SelectRate { rate_id: Some("r1".into()), available: vec!["r1".into()], ships_free: false },
+            Event::SelectRate {
+                rate_id: Some("r1".into()),
+                available: vec!["r1".into()],
+                ships_free: false,
+            },
             Event::GoTo { step: Contact },
         ])
         .unwrap();
         assert_eq!(s.step, Contact);
         assert_eq!(s.shipping_rate_id.as_deref(), Some("r1"));
-        assert_eq!(apply(&s, contact()).unwrap().shipping_rate_id.as_deref(), Some("r1"));
-        let moved = Event::SubmitContact { email: "ada@example.com".into(), shipping_address: Address { city: "Chicago".into(), ..addr() } };
+        assert_eq!(
+            apply(&s, contact()).unwrap().shipping_rate_id.as_deref(),
+            Some("r1")
+        );
+        let moved = Event::SubmitContact {
+            email: "ada@example.com".into(),
+            shipping_address: Address {
+                city: "Chicago".into(),
+                ..addr()
+            },
+        };
         let s2 = apply(&s, moved).unwrap();
         assert_eq!((s2.shipping_rate_id, s2.shipping_selected), (None, false));
         assert_eq!(apply(&s, Event::CartChanged).unwrap().step, Cart);
@@ -294,19 +422,42 @@ mod tests {
         let s = run(vec![
             Event::Begin { item_count: 1 },
             contact(),
-            Event::SelectRate { rate_id: None, available: vec![], ships_free: true },
-            Event::OrderPlaced { order_id: "o1".into() },
+            Event::SelectRate {
+                rate_id: None,
+                available: vec![],
+                ships_free: true,
+            },
+            Event::OrderPlaced {
+                order_id: "o1".into(),
+            },
         ])
         .unwrap();
-        assert_eq!(apply(&s, Event::GoTo { step: Contact }).unwrap_err().code, "invalid_transition");
-        assert_eq!(apply(&s, Event::CartChanged).unwrap_err().code, "invalid_transition");
-        assert_eq!(apply(&s, Event::OrderPlaced { order_id: "o2".into() }).unwrap_err().code, "invalid_transition");
+        assert_eq!(
+            apply(&s, Event::GoTo { step: Contact }).unwrap_err().code,
+            "invalid_transition"
+        );
+        assert_eq!(
+            apply(&s, Event::CartChanged).unwrap_err().code,
+            "invalid_transition"
+        );
+        assert_eq!(
+            apply(
+                &s,
+                Event::OrderPlaced {
+                    order_id: "o2".into()
+                }
+            )
+            .unwrap_err()
+            .code,
+            "invalid_transition"
+        );
         assert_eq!(reachable(&s), vec![Payment]);
     }
 
     #[test]
     fn json_shapes() {
-        let e: Event = serde_json::from_value(serde_json::json!({"type": "begin", "item_count": 1})).unwrap();
+        let e: Event =
+            serde_json::from_value(serde_json::json!({"type": "begin", "item_count": 1})).unwrap();
         assert_eq!(e, Event::Begin { item_count: 1 });
         let j = serde_json::to_value(Checkout::default()).unwrap();
         assert_eq!(j["step"], "cart");
@@ -319,22 +470,34 @@ mod props {
     use proptest::prelude::*;
 
     fn event() -> impl Strategy<Value = Event> {
-        let step = prop::sample::select(vec![Step::Cart, Step::Contact, Step::Shipping, Step::Payment, Step::Done]);
+        let step = prop::sample::select(vec![
+            Step::Cart,
+            Step::Contact,
+            Step::Shipping,
+            Step::Payment,
+            Step::Done,
+        ]);
         prop_oneof![
             (-1i64..3).prop_map(|n| Event::Begin { item_count: n }),
             any::<bool>().prop_map(|ok| Event::SubmitContact {
                 email: if ok { "a@b.co".into() } else { "x".into() },
                 shipping_address: tests::addr(),
             }),
-            (prop::option::of(prop::sample::select(vec!["r1", "r2"])), any::<bool>(), any::<bool>()).prop_map(
-                |(r, some, ships_free)| Event::SelectRate {
+            (
+                prop::option::of(prop::sample::select(vec!["r1", "r2"])),
+                any::<bool>(),
+                any::<bool>()
+            )
+                .prop_map(|(r, some, ships_free)| Event::SelectRate {
                     rate_id: r.map(Into::into),
                     available: if some { vec!["r1".into()] } else { vec![] },
                     ships_free,
-                }
-            ),
-            Just(Event::OrderPlaced { order_id: "o1".into() }),
-            prop::sample::select(vec![PaymentStatus::Pending, PaymentStatus::Paid]).prop_map(|p| Event::Complete { payment: p }),
+                }),
+            Just(Event::OrderPlaced {
+                order_id: "o1".into()
+            }),
+            prop::sample::select(vec![PaymentStatus::Pending, PaymentStatus::Paid])
+                .prop_map(|p| Event::Complete { payment: p }),
             step.prop_map(|s| Event::GoTo { step: s }),
             Just(Event::CartChanged),
         ]

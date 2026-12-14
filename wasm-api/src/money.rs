@@ -52,7 +52,10 @@ pub fn symbol(code: &str) -> Result<String> {
 
 impl Money {
     pub fn new(amount_minor: i64, currency: impl Into<String>) -> Self {
-        Self { amount_minor, currency: currency.into() }
+        Self {
+            amount_minor,
+            currency: currency.into(),
+        }
     }
 
     fn same(&self, o: &Money) -> Result<()> {
@@ -94,7 +97,11 @@ impl Money {
         let exp = exponent(&self.currency)? as usize;
         let (whole, frac) = split(self.amount_minor.unsigned_abs(), exp);
         let sign = if self.amount_minor < 0 { "-" } else { "" };
-        Ok(if exp == 0 { format!("{sign}{whole}") } else { format!("{sign}{whole}.{frac}") })
+        Ok(if exp == 0 {
+            format!("{sign}{whole}")
+        } else {
+            format!("{sign}{whole}.{frac}")
+        })
     }
 
     /// `"$1,234.50"`, `"-€0.05"`, `"¥1,500"`, `"KWD 1.234"`.
@@ -104,7 +111,11 @@ impl Money {
         let (whole, frac) = split(self.amount_minor.unsigned_abs(), exp);
         let sign = if self.amount_minor < 0 { "-" } else { "" };
         let whole = group(&whole);
-        Ok(if exp == 0 { format!("{sign}{sym}{whole}") } else { format!("{sign}{sym}{whole}.{frac}") })
+        Ok(if exp == 0 {
+            format!("{sign}{sym}{whole}")
+        } else {
+            format!("{sign}{sym}{whole}.{frac}")
+        })
     }
 
     /// Parse a plain decimal (`"19.99"`, `"-0.5"`, `"1500"`) into minor units; rejects excess precision.
@@ -118,11 +129,17 @@ impl Money {
             None => (false, t),
         };
         let (w, f) = t.split_once('.').unwrap_or((t, ""));
-        if w.is_empty() || !w.bytes().all(|b| b.is_ascii_digit()) || !f.bytes().all(|b| b.is_ascii_digit()) {
+        if w.is_empty()
+            || !w.bytes().all(|b| b.is_ascii_digit())
+            || !f.bytes().all(|b| b.is_ascii_digit())
+        {
             return Err(bad());
         }
         if f.len() > exp {
-            return Err(DomainError::new("invalid_amount", format!("{cur} allows {exp} decimal places")));
+            return Err(DomainError::new(
+                "invalid_amount",
+                format!("{cur} allows {exp} decimal places"),
+            ));
         }
         let digits = format!("{w}{f:0<exp$}");
         let n: i64 = digits.parse().map_err(|_| overflow())?;
@@ -132,7 +149,9 @@ impl Money {
 
 /// Sum in one currency; empty → zero.
 pub fn sum<'a>(items: impl IntoIterator<Item = &'a Money>, code: &str) -> Result<Money> {
-    items.into_iter().try_fold(Money::new(0, code), |acc, m| acc.checked_add(m))
+    items
+        .into_iter()
+        .try_fold(Money::new(0, code), |acc, m| acc.checked_add(m))
 }
 
 fn overflow() -> DomainError {
@@ -179,7 +198,10 @@ mod tests {
         assert_eq!(m(-1050, "USD").to_decimal().unwrap(), "-10.50");
         assert_eq!(m(1500, "JPY").to_decimal().unwrap(), "1500");
         assert_eq!(m(1234, "KWD").to_decimal().unwrap(), "1.234");
-        assert_eq!(m(i64::MIN, "USD").to_decimal().unwrap(), "-92233720368547758.08");
+        assert_eq!(
+            m(i64::MIN, "USD").to_decimal().unwrap(),
+            "-92233720368547758.08"
+        );
     }
 
     #[test]
@@ -200,9 +222,18 @@ mod tests {
         assert_eq!(m(1999, "USD").checked_mul(3).unwrap(), m(5997, "USD"));
         assert_eq!(m(1, "USD").checked_add(&m(2, "USD")).unwrap(), m(3, "USD"));
         assert_eq!(m(1, "USD").checked_sub(&m(2, "USD")).unwrap(), m(-1, "USD"));
-        assert_eq!(m(1, "USD").checked_add(&m(1, "EUR")).unwrap_err().code, "currency_mismatch");
-        assert_eq!(m(i64::MAX, "USD").checked_mul(2).unwrap_err().code, "overflow");
-        assert_eq!(sum([&m(1, "USD"), &m(2, "USD")], "USD").unwrap(), m(3, "USD"));
+        assert_eq!(
+            m(1, "USD").checked_add(&m(1, "EUR")).unwrap_err().code,
+            "currency_mismatch"
+        );
+        assert_eq!(
+            m(i64::MAX, "USD").checked_mul(2).unwrap_err().code,
+            "overflow"
+        );
+        assert_eq!(
+            sum([&m(1, "USD"), &m(2, "USD")], "USD").unwrap(),
+            m(3, "USD")
+        );
         assert_eq!(sum([], "USD").unwrap(), m(0, "USD"));
     }
 
@@ -221,7 +252,10 @@ mod tests {
     #[test]
     fn json_shape_matches_backend() {
         let j = serde_json::to_value(m(500, "AUD")).unwrap();
-        assert_eq!(j, serde_json::json!({"amount_minor": 500, "currency": "AUD"}));
+        assert_eq!(
+            j,
+            serde_json::json!({"amount_minor": 500, "currency": "AUD"})
+        );
     }
 }
 

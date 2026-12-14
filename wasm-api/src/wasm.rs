@@ -19,7 +19,8 @@ fn to_js<T: Serialize + ?Sized>(v: &T) -> JsResult {
 }
 
 fn from_js<T: DeserializeOwned>(v: JsValue) -> Result<T, JsValue> {
-    serde_wasm_bindgen::from_value(v).map_err(|e| err(&DomainError::new("invalid_input", e.to_string())))
+    serde_wasm_bindgen::from_value(v)
+        .map_err(|e| err(&DomainError::new("invalid_input", e.to_string())))
 }
 
 fn err(e: &DomainError) -> JsValue {
@@ -77,7 +78,12 @@ pub fn currency_exponent(code: &str) -> Result<u32, JsValue> {
 /// Returns the integer quantity or throws `{code, field: "quantity", message}`.
 /// `available`: sellable stock, `null`/`undefined` = unlimited. `mode`: "add" | "update".
 #[wasm_bindgen(js_name = validateQuantity)]
-pub fn validate_quantity(qty: f64, available: Option<f64>, in_cart: f64, mode: JsValue) -> Result<i32, JsValue> {
+pub fn validate_quantity(
+    qty: f64,
+    available: Option<f64>,
+    in_cart: f64,
+    mode: JsValue,
+) -> Result<i32, JsValue> {
     let mode: QtyMode = from_js(mode)?;
     // stock counts come from JSON integers; saturate rather than trust floats
     let available = available.map(|a| a as i64);
@@ -96,9 +102,11 @@ pub fn summarize_lines(lines: JsValue, currency: &str) -> JsResult {
 /// Returns the normalized address or throws `{code: "invalid_address", details: [{field, code, message}]}`.
 #[wasm_bindgen(js_name = validateAddress)]
 pub fn validate_address(a: JsValue) -> JsResult {
-    ok(address::validate_address(&from_js::<Address>(a)?).map_err(|errs| {
-        DomainError::new("invalid_address", errs[0].message.clone()).with_details(errs)
-    }))
+    ok(
+        address::validate_address(&from_js::<Address>(a)?).map_err(|errs| {
+            DomainError::new("invalid_address", errs[0].message.clone()).with_details(errs)
+        }),
+    )
 }
 
 #[wasm_bindgen(js_name = validateEmail)]

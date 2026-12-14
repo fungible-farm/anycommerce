@@ -31,7 +31,10 @@ pub struct Named {
 pub fn countries() -> Vec<Named> {
     let mut v: Vec<Named> = iso_country::data::all()
         .into_iter()
-        .map(|c| Named { code: c.alpha2, name: c.name })
+        .map(|c| Named {
+            code: c.alpha2,
+            name: c.name,
+        })
         .collect();
     v.sort_by(|a, b| a.name.cmp(b.name));
     v
@@ -54,7 +57,9 @@ pub fn regions(country: &str) -> &'static [Named] {
 }
 
 /// Countries that do not use postal codes (form makes the field optional).
-const NO_POSTCODE: &[&str] = &["AE", "AG", "AO", "BS", "BZ", "FJ", "GH", "HK", "IE", "JM", "QA", "TV", "ZW"];
+const NO_POSTCODE: &[&str] = &[
+    "AE", "AG", "AO", "BS", "BZ", "FJ", "GH", "HK", "IE", "JM", "QA", "TV", "ZW",
+];
 
 pub fn postal_code_required(country: &str) -> bool {
     !NO_POSTCODE.contains(&country.trim().to_ascii_uppercase().as_str())
@@ -75,7 +80,11 @@ pub fn validate_email(email: &str) -> Result<String, DomainError> {
         && !domain.starts_with('.')
         && !domain.ends_with('.')
         && !domain.contains("..");
-    if ok { Ok(e.to_owned()) } else { Err(bad()) }
+    if ok {
+        Ok(e.to_owned())
+    } else {
+        Err(bad())
+    }
 }
 
 pub fn validate_address(a: &Address) -> Result<Address, Vec<DomainError>> {
@@ -95,9 +104,17 @@ pub fn validate_address(a: &Address) -> Result<Address, Vec<DomainError>> {
     };
     let mut need = |v: &str, field: &'static str, label: &str, max: usize| {
         if v.is_empty() {
-            errs.push(DomainError::field(field, "required", format!("{label} is required")));
+            errs.push(DomainError::field(
+                field,
+                "required",
+                format!("{label} is required"),
+            ));
         } else if v.chars().count() > max {
-            errs.push(DomainError::field(field, "too_long", format!("{label} is too long (max {max})")));
+            errs.push(DomainError::field(
+                field,
+                "too_long",
+                format!("{label} is too long (max {max})"),
+            ));
         }
     };
     need(&out.first_name, "first_name", "First name", 128);
@@ -107,17 +124,36 @@ pub fn validate_address(a: &Address) -> Result<Address, Vec<DomainError>> {
 
     match normalize_country(&out.country) {
         Some(c) => out.country = c,
-        None if out.country.is_empty() => errs.push(DomainError::field("country", "required", "Country is required")),
-        None => errs.push(DomainError::field("country", "invalid_country", format!("Unknown country {}", out.country))),
+        None if out.country.is_empty() => errs.push(DomainError::field(
+            "country",
+            "required",
+            "Country is required",
+        )),
+        None => errs.push(DomainError::field(
+            "country",
+            "invalid_country",
+            format!("Unknown country {}", out.country),
+        )),
     }
 
     let subs = regions(&out.country);
     if !subs.is_empty() {
         let r = out.region.as_str();
-        match subs.iter().find(|s| s.code.eq_ignore_ascii_case(r) || s.name.eq_ignore_ascii_case(r)) {
+        match subs
+            .iter()
+            .find(|s| s.code.eq_ignore_ascii_case(r) || s.name.eq_ignore_ascii_case(r))
+        {
             Some(s) => out.region = s.code.to_owned(),
-            None if r.is_empty() => errs.push(DomainError::field("region", "required", "State/province is required")),
-            None => errs.push(DomainError::field("region", "invalid_region", format!("Unknown state/province {r}"))),
+            None if r.is_empty() => errs.push(DomainError::field(
+                "region",
+                "required",
+                "State/province is required",
+            )),
+            None => errs.push(DomainError::field(
+                "region",
+                "invalid_region",
+                format!("Unknown state/province {r}"),
+            )),
         }
     }
 
@@ -125,10 +161,22 @@ pub fn validate_address(a: &Address) -> Result<Address, Vec<DomainError>> {
         Ok(p) => out.postal_code = p,
         Err(e) => errs.push(e),
     }
-    if out.phone.chars().any(|c| !(c.is_ascii_digit() || " +-().".contains(c))) {
-        errs.push(DomainError::field("phone", "invalid_phone", "Phone may contain digits, spaces and + - ( ) only"));
+    if out
+        .phone
+        .chars()
+        .any(|c| !(c.is_ascii_digit() || " +-().".contains(c)))
+    {
+        errs.push(DomainError::field(
+            "phone",
+            "invalid_phone",
+            "Phone may contain digits, spaces and + - ( ) only",
+        ));
     }
-    if errs.is_empty() { Ok(out) } else { Err(errs) }
+    if errs.is_empty() {
+        Ok(out)
+    } else {
+        Err(errs)
+    }
 }
 
 fn postal(country: &str, p: &str) -> Result<String, DomainError> {
@@ -140,7 +188,13 @@ fn postal(country: &str, p: &str) -> Result<String, DomainError> {
             Ok(String::new())
         };
     }
-    let bad = |fmt: &str| DomainError::field(f, "invalid_postal_code", format!("Postal code must look like {fmt}"));
+    let bad = |fmt: &str| {
+        DomainError::field(
+            f,
+            "invalid_postal_code",
+            format!("Postal code must look like {fmt}"),
+        )
+    };
     let digits = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_digit());
     match country {
         "US" => {
@@ -148,17 +202,43 @@ fn postal(country: &str, p: &str) -> Result<String, DomainError> {
                 Some((a, b)) => digits(a, 5) && digits(b, 4),
                 None => digits(p, 5),
             };
-            if ok { Ok(p.to_owned()) } else { Err(bad("12345 or 12345-6789")) }
+            if ok {
+                Ok(p.to_owned())
+            } else {
+                Err(bad("12345 or 12345-6789"))
+            }
         }
-        "AU" => if digits(p, 4) { Ok(p.to_owned()) } else { Err(bad("2000")) },
+        "AU" => {
+            if digits(p, 4) {
+                Ok(p.to_owned())
+            } else {
+                Err(bad("2000"))
+            }
+        }
         "CA" => {
-            let c: String = p.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_uppercase();
+            let c: String = p
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect::<String>()
+                .to_ascii_uppercase();
             let b = c.as_bytes();
             let ok = b.len() == 6
-                && b.iter().enumerate().all(|(i, ch)| if i % 2 == 0 { ch.is_ascii_alphabetic() } else { ch.is_ascii_digit() });
-            if ok { Ok(format!("{} {}", &c[..3], &c[3..])) } else { Err(bad("K1A 0B1")) }
+                && b.iter().enumerate().all(|(i, ch)| {
+                    if i % 2 == 0 {
+                        ch.is_ascii_alphabetic()
+                    } else {
+                        ch.is_ascii_digit()
+                    }
+                });
+            if ok {
+                Ok(format!("{} {}", &c[..3], &c[3..]))
+            } else {
+                Err(bad("K1A 0B1"))
+            }
         }
-        _ if p.chars().count() > 16 => Err(DomainError::field(f, "too_long", "Postal code is too long")),
+        _ if p.chars().count() > 16 => {
+            Err(DomainError::field(f, "too_long", "Postal code is too long"))
+        }
         _ => Ok(p.to_ascii_uppercase()),
     }
 }
@@ -211,13 +291,18 @@ mod tests {
     }
 
     fn codes(e: Vec<DomainError>) -> Vec<(&'static str, &'static str)> {
-        e.into_iter().map(|e| (e.field.unwrap_or(""), e.code)).collect()
+        e.into_iter()
+            .map(|e| (e.field.unwrap_or(""), e.code))
+            .collect()
     }
 
     #[test]
     fn normalizes_valid_us_address() {
         let a = validate_address(&us()).unwrap();
-        assert_eq!((a.first_name.as_str(), a.country.as_str(), a.region.as_str()), ("Ada", "US", "IL"));
+        assert_eq!(
+            (a.first_name.as_str(), a.country.as_str(), a.region.as_str()),
+            ("Ada", "US", "IL")
+        );
     }
 
     #[test]
@@ -240,24 +325,49 @@ mod tests {
     fn country_and_region() {
         let mut a = us();
         a.country = "ZZ".into();
-        assert_eq!(codes(validate_address(&a).unwrap_err()), [("country", "invalid_country")]);
+        assert_eq!(
+            codes(validate_address(&a).unwrap_err()),
+            [("country", "invalid_country")]
+        );
         let mut a = us();
         a.region = "XX".into();
-        assert_eq!(codes(validate_address(&a).unwrap_err()), [("region", "invalid_region")]);
+        assert_eq!(
+            codes(validate_address(&a).unwrap_err()),
+            [("region", "invalid_region")]
+        );
         a.region = String::new();
-        assert_eq!(codes(validate_address(&a).unwrap_err()), [("region", "required")]);
-        let gb = Address { country: "gb".into(), region: "Greater London".into(), postal_code: "sw1a 1aa".into(), ..us() };
+        assert_eq!(
+            codes(validate_address(&a).unwrap_err()),
+            [("region", "required")]
+        );
+        let gb = Address {
+            country: "gb".into(),
+            region: "Greater London".into(),
+            postal_code: "sw1a 1aa".into(),
+            ..us()
+        };
         let gb = validate_address(&gb).unwrap();
-        assert_eq!((gb.region.as_str(), gb.postal_code.as_str()), ("Greater London", "SW1A 1AA"));
+        assert_eq!(
+            (gb.region.as_str(), gb.postal_code.as_str()),
+            ("Greater London", "SW1A 1AA")
+        );
     }
 
     #[test]
     fn postal_codes() {
         let with = |country: &str, region: &str, p: &str| {
-            validate_address(&Address { country: country.into(), region: region.into(), postal_code: p.into(), ..us() })
+            validate_address(&Address {
+                country: country.into(),
+                region: region.into(),
+                postal_code: p.into(),
+                ..us()
+            })
         };
         assert!(with("US", "CA", "94105-1234").is_ok());
-        assert_eq!(codes(with("US", "CA", "9410").unwrap_err()), [("postal_code", "invalid_postal_code")]);
+        assert_eq!(
+            codes(with("US", "CA", "9410").unwrap_err()),
+            [("postal_code", "invalid_postal_code")]
+        );
         assert_eq!(with("CA", "on", "k1a0b1").unwrap().postal_code, "K1A 0B1");
         assert!(with("CA", "ON", "123456").is_err());
         assert!(with("AU", "NSW", "2000").is_ok());
@@ -268,16 +378,27 @@ mod tests {
 
     #[test]
     fn phone() {
-        let a = Address { phone: "+1 (555) 010-0000".into(), ..us() };
+        let a = Address {
+            phone: "+1 (555) 010-0000".into(),
+            ..us()
+        };
         assert!(validate_address(&a).is_ok());
-        let a = Address { phone: "call me".into(), ..us() };
-        assert_eq!(codes(validate_address(&a).unwrap_err()), [("phone", "invalid_phone")]);
+        let a = Address {
+            phone: "call me".into(),
+            ..us()
+        };
+        assert_eq!(
+            codes(validate_address(&a).unwrap_err()),
+            [("phone", "invalid_phone")]
+        );
     }
 
     #[test]
     fn emails() {
         assert_eq!(validate_email(" a@b.co ").unwrap(), "a@b.co");
-        for bad in ["", "a", "a@b", "@b.co", "a@.co", "a@b.co.", "a b@c.co", "a@b..co"] {
+        for bad in [
+            "", "a", "a@b", "@b.co", "a@.co", "a@b.co.", "a b@c.co", "a@b..co",
+        ] {
             assert!(validate_email(bad).is_err(), "{bad}");
         }
         assert_eq!(validate_email("").unwrap_err().code, "required");
@@ -295,10 +416,23 @@ mod tests {
 
     #[test]
     fn json_shape_matches_backend() {
-        let a: Address = serde_json::from_value(serde_json::json!({"line1": "x", "city": "y", "country": "US"})).unwrap();
+        let a: Address =
+            serde_json::from_value(serde_json::json!({"line1": "x", "city": "y", "country": "US"}))
+                .unwrap();
         assert_eq!(a.line1, "x");
         let j = serde_json::to_value(&a).unwrap();
-        for k in ["first_name", "last_name", "company", "line1", "line2", "city", "region", "postal_code", "country", "phone"] {
+        for k in [
+            "first_name",
+            "last_name",
+            "company",
+            "line1",
+            "line2",
+            "city",
+            "region",
+            "postal_code",
+            "country",
+            "phone",
+        ] {
             assert!(j.get(k).is_some(), "{k}");
         }
     }
