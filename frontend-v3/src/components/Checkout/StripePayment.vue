@@ -3,10 +3,11 @@
 // backend returned a PaymentIntent client secret. The webhook marks the order paid server-side.
 import { onMounted, ref } from 'vue';
 import type { Stripe, StripeElements } from '@stripe/stripe-js';
-import { stripeKey, useCheckoutStore } from '@/stores/checkout';
+import { stripeKey } from '@/stores/checkout';
 
 const props = defineProps<{ clientSecret: string; returnUrl: string }>();
-const checkout = useCheckoutStore();
+/** paid: Stripe confirmed (the webhook marks the order paid server-side); later: shopper defers payment. */
+const emit = defineEmits<{ paid: []; later: [] }>();
 const el = ref<HTMLElement | null>(null);
 const ready = ref(false);
 const paying = ref(false);
@@ -39,7 +40,7 @@ async function pay() {
   });
   paying.value = false;
   if (err) error.value = err.message ?? 'Payment failed';
-  else checkout.completePayment('paid');
+  else emit('paid');
 }
 </script>
 
@@ -48,6 +49,6 @@ async function pay() {
     <div ref="el" data-testid="payment-element" />
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <button type="button" :disabled="!ready || paying" @click="pay">Pay now</button>
-    <button type="button" class="link" @click="checkout.completePayment('pending')">Pay later</button>
+    <button type="button" class="link" @click="emit('later')">Pay later</button>
   </div>
 </template>

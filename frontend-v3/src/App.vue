@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useCartStore } from '@/stores/cart';
+import { stripeKey, useCheckoutStore } from '@/stores/checkout';
 
 const cart = useCartStore();
+const checkout = useCheckoutStore();
 const router = useRouter();
+const route = useRoute();
 const q = ref('');
 
 onMounted(() => cart.load());
@@ -24,6 +27,11 @@ function search() {
       </form>
       <RouterLink to="/cart" data-testid="cart-link">Cart (<span data-testid="cart-count">{{ cart.itemCount }}</span>)</RouterLink>
     </header>
+    <p v-if="checkout.pendingOrder && route.name !== 'order'" class="pending-order" data-testid="pending-order">
+      Order #{{ checkout.pendingOrder.number }} is awaiting payment.
+      <RouterLink :to="{ name: 'order', params: { cartId: checkout.pendingOrder.cartId } }">
+        {{ stripeKey() ? 'View and pay' : 'View order' }}</RouterLink>
+    </p>
     <main class="container">
       <RouterView />
     </main>
@@ -39,4 +47,5 @@ header a { color: #fff; text-decoration: none; }
 .container { max-width: 1000px; margin: 0 auto; padding: 2rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; list-style: none; padding: 0; }
 .error { color: #b00020; }
+.pending-order { margin: 0; padding: 0.5rem 2rem; background: #fff4d6; }
 </style>

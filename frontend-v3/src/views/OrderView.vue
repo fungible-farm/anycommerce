@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api, ApiError } from '@/api';
 import { formatMoney } from '@/lib/core';
-import { useCheckoutStore } from '@/stores/checkout';
+import { stripeKey, useCheckoutStore } from '@/stores/checkout';
 import type { Order } from '@/types';
+import StripePayment from '@/components/Checkout/StripePayment.vue';
 import NotFoundView from './NotFoundView.vue';
 
 // Guest order confirmation: the cart id is the capability (GET /carts/{id}/order).
@@ -12,19 +13,47 @@ const checkout = useCheckoutStore();
 const order = ref<Order | null>(null);
 const notFound = ref(false);
 const error = ref<string | null>(null);
+const clientSecret = ref<string | null>(null);
+const paying = ref(false);
+const paidHere = ref(false);
 
-watch(
-  () => props.cartId,
-  async (id) => {
-    try {
-      order.value = await api.cartOrder(id);
-    } catch (e) {
-      if (e instanceof ApiError && e.isNotFound) notFound.value = true;
-      else error.value = e instanceof Error ? e.message : String(e);
-    }
-  },
-  { immediate: true },
+async function load(id: string) {
+  try {
+    order.value = await api.cartOrder(id);
+    const o = order.value;
+    if (o.financial_status !== 'pending' || o.status === 'cancelled') checkout.markOrderSettled(id);
+  } catch (e) {
+    if (e instanceof ApiError && e.isNotFound) notFound.value = true;
+    else error.value = e instanceof Error ? e.message : String(e);
+  }
+}
+watch(() => props.cartId, load, { immediate: true });
+
+/** Resume payment: Stripe configured, order open and still payment-pending. */
+const canPay = computed(
+  () => !!stripeKey() && order.value?.financial_status === 'pending' && order.value.status !== 'cancelled' && !paidHere.value,
 );
+const returnUrl = computed(() => location.href);
+
+async function pay() {
+  if (!order.value) return;
+  paying.value = true;
+  error.value = null;
+  try {
+    clientSecret.value = (await api.paymentIntent(order.value.id)).client_secret;
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    paying.value = false;
+  }
+}
+
+async function onPaid() {
+  paidHere.value = true;
+  clientSecret.value = null;
+  checkout.markOrderSettled(props.cartId);
+  await load(props.cartId);
+}
 
 const paymentLabel = (o: Order) =>
   ({ pending: 'Payment pending', authorized: 'Payment authorized', paid: 'Paid' })[o.financial_status] ??
@@ -37,8 +66,14 @@ const paymentLabel = (o: Order) =>
     <h1>Thank you! Order #<span data-testid="order-number">{{ order.number }}</span></h1>
     <p>A confirmation will be sent to <strong>{{ order.email }}</strong>.</p>
     <p data-testid="payment-status" :class="order.financial_status">
-      {{ checkout.state.payment === 'paid' && order.financial_status === 'pending' ? 'Payment processing' : paymentLabel(order) }}
+      {{ (paidHere || checkout.state.payment === 'paid') && order.financial_status === 'pending' ? 'Payment processing' : paymentLabel(order) }}
     </p>
+    <div v-if="canPay" class="pay">
+      <StripePayment v-if="clientSecret" :client-secret="clientSecret" :return-url="returnUrl"
+        @paid="onPaid" @later="clientSecret = null" />
+      <button v-else type="button" data-testid="pay-order" :disabled="paying" @click="pay">Pay now</button>
+    </div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <table>
       <tbody>
         <tr v-for="l in order.lines" :key="l.id" data-testid="order-line">
@@ -58,7 +93,7 @@ const paymentLabel = (o: Order) =>
       {{ order.shipping_address.postal_code }}, {{ order.shipping_address.country }}</p>
     <RouterLink to="/">Continue shopping</RouterLink>
   </section>
-  <p v-else-if="error" class="error">{{ error }}</p>
+  <p v-else-if="error" class="error" role="alert">{{ error }}</p>
   <p v-else>Loading…</p>
 </template>
 

@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api', async (orig) => ({ ...(await orig<typeof import('@/api')>()), api }));
 
 import { useCartStore, CART_ID_KEY } from '@/stores/cart';
-import { useCheckoutStore } from '@/stores/checkout';
+import { useCheckoutStore, PENDING_ORDER_KEY } from '@/stores/checkout';
 
 const usd = (amount_minor: number) => ({ amount_minor, currency: 'USD' });
 const cart = (n = 1) => ({
@@ -183,5 +183,43 @@ describe('checkout store (wasm state machine + REST)', () => {
     await s.startPayment();
     expect(s.clientSecret).toBe('pi_secret');
     expect(api.checkout).toHaveBeenCalledOnce();
+  });
+
+  it('placed but unpaid order is remembered across reloads (cart id + number) until paid', async () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_123');
+    const s = await atShipping();
+    await s.selectRate('r1');
+    api.checkout.mockResolvedValue({ id: 'o1', number: 1001 });
+    api.paymentIntent.mockResolvedValue({ client_secret: 'pi_secret' });
+    await s.placeOrder();
+    expect(JSON.parse(localStorage.getItem(PENDING_ORDER_KEY)!)).toEqual({ cartId: 'c1', number: 1001 });
+
+    // reload: a fresh store still knows where the order is
+    setActivePinia(createPinia());
+    const after = useCheckoutStore();
+    expect(after.pendingOrder).toEqual({ cartId: 'c1', number: 1001 });
+    after.markOrderSettled('other-cart');
+    expect(after.pendingOrder).not.toBeNull();
+    after.markOrderSettled('c1');
+    expect(after.pendingOrder).toBeNull();
+    expect(localStorage.getItem(PENDING_ORDER_KEY)).toBeNull();
+  });
+
+  it('"Pay later" keeps the pending order; paying in checkout clears it', async () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_123');
+    const s = await atShipping();
+    await s.selectRate('r1');
+    api.checkout.mockResolvedValue({ id: 'o1', number: 1001 });
+    api.paymentIntent.mockResolvedValue({ client_secret: 'pi_secret' });
+    await s.placeOrder();
+    s.completePayment('pending');
+    expect(s.pendingOrder?.cartId).toBe('c1');
+    s.$reset();
+    s.pendingOrder = { cartId: 'c1', number: 1001 };
+    s.state = { ...s.state, step: 'payment', order_id: 'o1', shipping_selected: true, email: 'a@b.co', shipping_address: address };
+    s.orderCartId = 'c1';
+    s.completePayment('paid');
+    expect(s.pendingOrder).toBeNull();
+    expect(localStorage.getItem(PENDING_ORDER_KEY)).toBeNull();
   });
 });

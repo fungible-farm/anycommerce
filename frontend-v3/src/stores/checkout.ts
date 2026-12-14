@@ -20,8 +20,25 @@ export const stripeKey = (): string => import.meta.env.VITE_STRIPE_PUBLISHABLE_K
  *  without rates opts in at build time; otherwise an empty quote means we don't ship there (checkout → 422). */
 export const shipsFree = (): boolean => import.meta.env.VITE_SHOP_SHIPS_FREE === 'true';
 
+/** Placed but not yet paid order: survives reloads so the shopper can get back to it (and pay). */
+export const PENDING_ORDER_KEY = 'crk.pendingOrder';
+export interface PendingOrder {
+  /** The order's cart id: the capability for GET /carts/{id}/order and the /orders/{cartId} page. */
+  cartId: string;
+  number: number;
+}
+function readPendingOrder(): PendingOrder | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING_ORDER_KEY) ?? 'null');
+    return p && typeof p.cartId === 'string' ? p : null;
+  } catch {
+    return null;
+  }
+}
+
 export const useCheckoutStore = defineStore('checkout', {
   state: () => ({
+    pendingOrder: readPendingOrder(),
     state: checkoutInit() as CheckoutState,
     rates: [] as ShippingRate[],
     order: null as Order | null,
@@ -114,6 +131,8 @@ export const useCheckoutStore = defineStore('checkout', {
         if (!this.apply({ type: 'order_placed', order_id: order.id })) throw new Error(this.error ?? 'checkout failed');
         this.order = order;
         this.orderCartId = cartId;
+        this.pendingOrder = { cartId, number: order.number };
+        localStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(this.pendingOrder));
         cart.forget(); // the server completed this cart
       });
       if (placed) await this.startPayment();
@@ -139,7 +158,15 @@ export const useCheckoutStore = defineStore('checkout', {
     },
 
     completePayment(payment: PaymentStatus) {
-      this.apply({ type: 'complete', payment });
+      if (this.apply({ type: 'complete', payment }) && payment === 'paid' && this.orderCartId)
+        this.markOrderSettled(this.orderCartId);
+    },
+
+    /** The order for this cart no longer needs the shopper (paid, or cancelled): drop the reminder. */
+    markOrderSettled(cartId: string) {
+      if (this.pendingOrder?.cartId !== cartId) return;
+      this.pendingOrder = null;
+      localStorage.removeItem(PENDING_ORDER_KEY);
     },
   },
 });

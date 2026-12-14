@@ -235,3 +235,42 @@ test('no shipping rate for the address: "we don\'t ship there", no way forward; 
   await page.getByRole('button', { name: 'Continue to review' }).click();
   await expect(page.getByTestId('review').getByTestId('cart-shipping')).toHaveText(usd(intl.price_minor));
 });
+
+test('an unpaid order stays reachable: reloading /checkout and a link on every page lead back until paid', async ({ page }) => {
+  await addToCart(page, rope.handle, 1);
+  await toReview(page);
+  await page.getByRole('button', { name: 'Place order' }).click();
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]+$/);
+  const orderUrl = page.url();
+  const number = await page.getByTestId('order-number').textContent();
+
+  await page.goto('/checkout'); // e.g. the shopper reloads during payment
+  await expect(page).toHaveURL(orderUrl);
+  await page.goto('/');
+  const banner = page.getByTestId('pending-order');
+  await expect(banner).toContainText(`Order #${number}`);
+  await banner.getByRole('link').click();
+  await expect(page).toHaveURL(orderUrl);
+  await expect(page.getByTestId('payment-status')).toHaveText('Payment pending');
+
+  // staff record a manual payment → the reminder goes away once the order page has seen it
+  const cartId = orderUrl.split('/').pop();
+  const ord = await (
+    await page.request.get(`/storefront/api/v1/carts/${cartId}/order`, { headers: { 'x-shop-domain': fx.shop.domain } })
+  ).json();
+  const admin = `${process.env.API_URL ?? 'http://127.0.0.1:8080'}/admin/api/v1`;
+  const { token } = await (
+    await page.request.post(`${admin}/auth/login`, {
+      data: { shop: fx.shop.handle, email: fx.owner.email, password: fx.owner.password },
+    })
+  ).json();
+  const paid = await page.request.post(`${admin}/orders/${ord.id}/transactions`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { event: { type: 'captured', amount_minor: ord.total.amount_minor }, reference: 'e2e bank transfer' },
+  });
+  expect(paid.ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('payment-status')).toHaveText('Paid');
+  await page.goto('/');
+  await expect(page.getByTestId('pending-order')).toHaveCount(0);
+});

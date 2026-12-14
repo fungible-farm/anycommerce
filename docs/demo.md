@@ -46,7 +46,9 @@ and serves the build with `vite preview` on http://localhost:4173 (API docs on :
    API would reject checkout with 422). The United Kingdom quotes the *International* zone ($25.00).
 6. **Place order** (30 s). *Place order* → `POST /carts/{id}/checkout` → confirmation at `/orders/{cartId}`
    (order number from 1001, lines, totals, *Payment pending* without Stripe). Reload: the URL is stable
-   (the cart id is the guest's capability). The cart badge is back to 0.
+   (the cart id is the guest's capability). The cart badge is back to 0. Go home: a bar says *Order #1001 is
+   awaiting payment* and links back to it (kept in `localStorage` until the order page sees it paid; with Stripe
+   the order page offers *Pay now*, so "Pay later" or a reload mid-payment never strands the order).
 7. **Order email** (15 s). Open Mailpit (http://localhost:8025): *Order #1001 confirmed* is there. Checkout wrote an
    `order.created` event to the outbox in the same transaction; the `worker` service (`commercerack worker`)
    relayed it to the job queue and sent it over SMTP to Mailpit. Step 8's fulfill sends *shipped* the same way.
@@ -54,7 +56,8 @@ and serves the build with `vite preview` on http://localhost:4173 (API docs on :
 8. **Admin API via Scalar** (60 s). http://localhost:8000/docs → `POST /admin/api/v1/auth/login`
    `{"shop":"e2e","email":"owner@e2e.test","password":"e2e-owner-password"}` → copy `token` → *Authorize*
    (Bearer). `GET /admin/api/v1/orders` shows the order; `POST /orders/{id}/transactions` records a manual
-   payment (`financial_status` → `paid`), `POST /orders/{id}/fulfill` fulfills it; reload the confirmation page.
+   payment (`financial_status` → `paid`), `POST /orders/{id}/fulfill` fulfills it; reload the confirmation page
+   (the awaiting-payment bar is gone; Mailpit has *payment received* and *shipped*).
    `GET /shipping_zones`, `/tax_rates` show what the seed created.
 
 ## Stripe test mode (optional)

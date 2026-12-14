@@ -26,6 +26,9 @@ const returnUrl = computed(() =>
 
 onMounted(async () => {
   if (!cart.cart) await cart.load();
+  // reloaded after placing an order (the cart is gone; the order lives at /orders/{cartId}): go there to pay
+  if (checkout.step === 'cart' && cart.isEmpty && checkout.pendingOrder)
+    return router.replace({ name: 'order', params: { cartId: checkout.pendingOrder.cartId } });
   if (checkout.step === 'cart' || checkout.step === 'done') checkout.begin();
 });
 
@@ -70,7 +73,8 @@ watch(
       <template v-else-if="checkout.order">
         <h2>Payment for order #{{ checkout.order.number }}</h2>
         <p>Total {{ formatMoney(checkout.order.total) }}</p>
-        <StripePayment v-if="checkout.clientSecret" :client-secret="checkout.clientSecret" :return-url="returnUrl" />
+        <StripePayment v-if="checkout.clientSecret" :client-secret="checkout.clientSecret" :return-url="returnUrl"
+          @paid="checkout.completePayment('paid')" @later="checkout.completePayment('pending')" />
         <button v-else type="button" :disabled="checkout.busy" @click="checkout.startPayment()">Retry payment</button>
       </template>
     </div>
