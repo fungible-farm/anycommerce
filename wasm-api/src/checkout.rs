@@ -33,7 +33,7 @@ pub struct Checkout {
     pub step: Step,
     pub email: Option<String>,
     pub shipping_address: Option<Address>,
-    /// `None` with `shipping_selected` = shop ships free (no rates configured).
+    /// `None` with `shipping_selected` = shop ships free (no rates configured; see `Event::SelectRate`).
     pub shipping_rate_id: Option<String>,
     pub shipping_selected: bool,
     pub order_id: Option<String>,
@@ -48,9 +48,15 @@ pub enum Event {
     Begin { item_count: i64 },
     /// Contact → Shipping. Validates + normalizes email and address.
     SubmitContact { email: String, shipping_address: Address },
-    /// Shipping → Payment. `rate_id` must be one of `available` (the cart's quoted rates);
-    /// with no rates the shop ships free and `rate_id` must be `None`.
-    SelectRate { rate_id: Option<String>, available: Vec<String> },
+    /// Shipping → Payment. `rate_id` must be one of `available` (the rates quoted for the cart's address).
+    /// No quote means "we don't ship there", unless `ships_free` (the shop has no rates configured at all),
+    /// where `rate_id` must be `None`.
+    SelectRate {
+        rate_id: Option<String>,
+        available: Vec<String>,
+        #[serde(default)]
+        ships_free: bool,
+    },
     /// Stay on Payment with the order recorded (cart is now completed; no going back).
     OrderPlaced { order_id: String },
     /// Payment → Done.
@@ -101,12 +107,15 @@ pub fn apply(state: &Checkout, event: Event) -> Result<Checkout> {
             s.shipping_address = Some(addr);
             s.step = Shipping;
         }
-        Event::SelectRate { rate_id, available } => {
+        Event::SelectRate { rate_id, available, ships_free } => {
             if s.step != Shipping {
                 return Err(bad_step(state, "select_rate"));
             }
             match &rate_id {
-                None if available.is_empty() => {}
+                None if available.is_empty() && ships_free => {}
+                None if available.is_empty() => {
+                    return Err(DomainError::field("shipping_rate_id", "no_shipping", "We don't ship to this address"))
+                }
                 None => return Err(DomainError::field("shipping_rate_id", "required", "Choose a shipping method")),
                 Some(r) if available.contains(r) => {}
                 Some(_) => {
@@ -193,7 +202,7 @@ mod tests {
         let s = run(vec![
             Event::Begin { item_count: 2 },
             contact(),
-            Event::SelectRate { rate_id: Some("r1".into()), available: vec!["r1".into()] },
+            Event::SelectRate { rate_id: Some("r1".into()), available: vec!["r1".into()], ships_free: false },
             Event::OrderPlaced { order_id: "o1".into() },
             Event::Complete { payment: PaymentStatus::Pending },
         ])
@@ -223,12 +232,33 @@ mod tests {
     fn rate_selection_rules() {
         let s = run(vec![Event::Begin { item_count: 1 }, contact()]).unwrap();
         let pick = |r: Option<&str>, avail: &[&str]| {
-            apply(&s, Event::SelectRate { rate_id: r.map(Into::into), available: avail.iter().map(|a| a.to_string()).collect() })
+            apply(&s, Event::SelectRate {
+                rate_id: r.map(Into::into),
+                available: avail.iter().map(|a| a.to_string()).collect(),
+                ships_free: false,
+            })
         };
         assert_eq!(pick(None, &["r1"]).unwrap_err().code, "required");
         assert_eq!(pick(Some("r2"), &["r1"]).unwrap_err().code, "invalid_rate");
-        assert_eq!(pick(None, &[]).unwrap().step, Payment);
         assert_eq!(pick(Some("r1"), &["r1"]).unwrap().step, Payment);
+    }
+
+    /// No quote for the address is not "free shipping" unless the shop ships free (has no rates at all):
+    /// the backend rejects checkout with 422 "no shipping rates for this address".
+    #[test]
+    fn no_rates_for_the_address_blocks_unless_the_shop_ships_free() {
+        let s = run(vec![Event::Begin { item_count: 1 }, contact()]).unwrap();
+        let e = apply(&s, Event::SelectRate { rate_id: None, available: vec![], ships_free: false }).unwrap_err();
+        assert_eq!((e.code, e.field), ("no_shipping", Some("shipping_rate_id")));
+        assert_eq!(e.message, "We don't ship to this address");
+        let free = apply(&s, Event::SelectRate { rate_id: None, available: vec![], ships_free: true }).unwrap();
+        assert_eq!((free.step, free.shipping_rate_id, free.shipping_selected), (Payment, None, true));
+        // a shop that ships free but quotes rates still needs a choice
+        let e = apply(&s, Event::SelectRate { rate_id: None, available: vec!["r1".into()], ships_free: true });
+        assert_eq!(e.unwrap_err().code, "required");
+        // `ships_free` is optional in JSON (defaults to false)
+        let ev: Event = serde_json::from_value(serde_json::json!({"type": "select_rate", "rate_id": null, "available": []})).unwrap();
+        assert_eq!(apply(&s, ev).unwrap_err().code, "no_shipping");
     }
 
     #[test]
@@ -245,7 +275,7 @@ mod tests {
         let s = run(vec![
             Event::Begin { item_count: 1 },
             contact(),
-            Event::SelectRate { rate_id: Some("r1".into()), available: vec!["r1".into()] },
+            Event::SelectRate { rate_id: Some("r1".into()), available: vec!["r1".into()], ships_free: false },
             Event::GoTo { step: Contact },
         ])
         .unwrap();
@@ -264,7 +294,7 @@ mod tests {
         let s = run(vec![
             Event::Begin { item_count: 1 },
             contact(),
-            Event::SelectRate { rate_id: None, available: vec![] },
+            Event::SelectRate { rate_id: None, available: vec![], ships_free: true },
             Event::OrderPlaced { order_id: "o1".into() },
         ])
         .unwrap();
@@ -296,10 +326,13 @@ mod props {
                 email: if ok { "a@b.co".into() } else { "x".into() },
                 shipping_address: tests::addr(),
             }),
-            (prop::option::of(prop::sample::select(vec!["r1", "r2"])), any::<bool>()).prop_map(|(r, some)| Event::SelectRate {
-                rate_id: r.map(Into::into),
-                available: if some { vec!["r1".into()] } else { vec![] },
-            }),
+            (prop::option::of(prop::sample::select(vec!["r1", "r2"])), any::<bool>(), any::<bool>()).prop_map(
+                |(r, some, ships_free)| Event::SelectRate {
+                    rate_id: r.map(Into::into),
+                    available: if some { vec!["r1".into()] } else { vec![] },
+                    ships_free,
+                }
+            ),
             Just(Event::OrderPlaced { order_id: "o1".into() }),
             prop::sample::select(vec![PaymentStatus::Pending, PaymentStatus::Paid]).prop_map(|p| Event::Complete { payment: p }),
             step.prop_map(|s| Event::GoTo { step: s }),
@@ -314,8 +347,11 @@ mod props {
             let mut s = Checkout::default();
             for e in evs {
                 let before = s.clone();
+                // without a rate, only a shop that ships free may move on to payment
+                let rateless_paid = matches!(&e, Event::SelectRate { rate_id: None, ships_free: false, .. });
                 match apply(&s, e) {
                     Ok(n) => {
+                        prop_assert!(!rateless_paid, "no rate + no free shipping must not reach payment");
                         if before.order_id.is_some() {
                             prop_assert!(n.step >= before.step, "no going back after order");
                             prop_assert_eq!(&n.order_id, &before.order_id);

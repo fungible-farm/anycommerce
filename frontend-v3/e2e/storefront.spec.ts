@@ -47,7 +47,8 @@ async function fillContact(page: Page, s: Partial<Shopper> = {}) {
 async function toReview(page: Page, s: Partial<Shopper> = {}) {
   await page.getByTestId('checkout-link').click();
   await fillContact(page, s);
-  await page.getByTestId('shipping-rates').getByRole('radio').first().check();
+  // the cheapest quote is preselected once the rates arrive
+  await expect(page.getByTestId('shipping-rates').getByRole('radio').first()).toBeChecked();
   await page.getByRole('button', { name: 'Continue to review' }).click();
   await expect(page.getByTestId('review')).toBeVisible();
 }
@@ -216,4 +217,21 @@ test('placing an order sends the confirmation email (worker → SMTP)', async ({
       message: `order #${number} email in ${mailDir}`,
     })
     .toBe(true);
+});
+
+test('no shipping rate for the address: "we don\'t ship there", no way forward; a covered country quotes', async ({ page }) => {
+  await addToCart(page, rope.handle, 1);
+  await page.getByTestId('checkout-link').click();
+  await fillContact(page, { country: 'JP', region: '', city: 'Tokyo', postal: '100-0001' });
+  await expect(page.getByTestId('no-shipping')).toHaveText("We don't ship to this address.");
+  await expect(page.getByTestId('free-shipping')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue to review' })).toBeDisabled();
+
+  // back to the address: an international-zone country gets its rate
+  const intl = fx.shipping_zones.find((z: { name: string }) => z.name === 'International').rates[0];
+  await page.getByRole('button', { name: 'Change address' }).click();
+  await fillContact(page, { country: 'GB', region: '', city: 'London', postal: 'SW1A 1AA' });
+  await expect(page.getByTestId('shipping-rates')).toContainText(`${intl.name} — ${usd(intl.price_minor)}`);
+  await page.getByRole('button', { name: 'Continue to review' }).click();
+  await expect(page.getByTestId('review').getByTestId('cart-shipping')).toHaveText(usd(intl.price_minor));
 });

@@ -112,6 +112,23 @@
           "price_minor": 1500
         }
       ]
+    },
+    {
+      "name": "International",
+      "countries": [
+        "CA",
+        "GB",
+        "AU",
+        "DE",
+        "FR"
+      ],
+      "rates": [
+        {
+          "name": "International",
+          "kind": "flat",
+          "price_minor": 2500
+        }
+      ]
     }
   ],
   "tax_rates": [

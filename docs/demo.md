@@ -41,7 +41,9 @@ and serves the build with `vite preview` on http://localhost:4173 (API docs on :
    country codes are normalized (ISO 3166) before `PATCH /carts/{id}`.
 5. **Shipping + tax** (45 s). Rates come from `GET /carts/{id}/shipping_rates` for the address: *Standard* $5.00
    (free over $100), *Express* $15.00. Pick Express → review shows shipping, *IL State Tax* 6.25 % on the
-   subtotal (half-even), total. Change the address to another US state: no IL tax line.
+   subtotal (half-even), total. Change the address to another US state: no IL tax line. Change the country to
+   Japan: no zone covers it, so the step says *We don't ship to this address* and offers no way forward (the
+   API would reject checkout with 422). The United Kingdom quotes the *International* zone ($25.00).
 6. **Place order** (30 s). *Place order* → `POST /carts/{id}/checkout` → confirmation at `/orders/{cartId}`
    (order number from 1001, lines, totals, *Payment pending* without Stripe). Reload: the URL is stable
    (the cart id is the guest's capability). The cart badge is back to 0.

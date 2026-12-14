@@ -97,8 +97,21 @@ describe('checkout store (wasm state machine + REST)', () => {
     expect(s.step).toBe('payment');
   });
 
-  it('shops without rates ship free (no rate PATCH)', async () => {
+  it('no rate quotes for the address → "we don\'t ship there", stays on shipping', async () => {
     const s = await atShipping();
+    s.rates = [];
+    api.cartUpdate.mockClear();
+    await s.selectRate(null);
+    expect(s.step).toBe('shipping');
+    expect(s.fieldErrors.shipping_rate_id).toBe("We don't ship to this address");
+    expect(s.shipsFree).toBe(false);
+    expect(api.cartUpdate).not.toHaveBeenCalled();
+  });
+
+  it('shops configured to ship free (VITE_SHOP_SHIPS_FREE) skip the rate', async () => {
+    vi.stubEnv('VITE_SHOP_SHIPS_FREE', 'true');
+    const s = await atShipping();
+    expect(s.shipsFree).toBe(true);
     s.rates = [];
     api.cartUpdate.mockClear();
     await s.selectRate(null);

@@ -16,6 +16,9 @@ import type { Address, Order, ShippingRate } from '@/types';
 import { useCartStore } from './cart';
 
 export const stripeKey = (): string => import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ?? '';
+/** The storefront API can't tell "shop has no rates (ships free)" from "no rate for this address", so a shop
+ *  without rates opts in at build time; otherwise an empty quote means we don't ship there (checkout → 422). */
+export const shipsFree = (): boolean => import.meta.env.VITE_SHOP_SHIPS_FREE === 'true';
 
 export const useCheckoutStore = defineStore('checkout', {
   state: () => ({
@@ -33,6 +36,7 @@ export const useCheckoutStore = defineStore('checkout', {
   getters: {
     step: (s): Step => s.state.step,
     reachable: (s): Step[] => checkoutReachable(s.state),
+    shipsFree: (): boolean => shipsFree(),
   },
 
   actions: {
@@ -92,7 +96,7 @@ export const useCheckoutStore = defineStore('checkout', {
     async selectRate(rateId: string | null) {
       const before = this.state;
       const available = this.rates.map((r) => r.rate_id);
-      if (!this.apply({ type: 'select_rate', rate_id: rateId, available })) return;
+      if (!this.apply({ type: 'select_rate', rate_id: rateId, available, ships_free: shipsFree() })) return;
       if (!rateId) return;
       const cart = useCartStore();
       const ok = await this.remote(async () => {

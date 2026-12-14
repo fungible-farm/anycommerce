@@ -54,7 +54,7 @@ export interface CheckoutState {
 export type CheckoutEvent =
   | { type: 'begin'; item_count: number }
   | { type: 'submit_contact'; email: string; shipping_address: Address }
-  | { type: 'select_rate'; rate_id: string | null; available: string[] }
+  | { type: 'select_rate'; rate_id: string | null; available: string[]; ships_free?: boolean }
   | { type: 'order_placed'; order_id: string }
   | { type: 'complete'; payment: PaymentStatus }
   | { type: 'go_to'; step: Step }
