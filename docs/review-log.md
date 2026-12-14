@@ -47,11 +47,7 @@ first (cargo/proptest, vitest or Playwright), then the fix.
 | F8 | Demo `setup` swallowed any `conflict` with `grep` | Confirmed. | vitest `deploy.test.ts`: setup uses `--if-missing`, no grep, no build stage | `bootstrap --if-missing` on the distroless runtime image (bootstrap migrates first); the build-stage shell workaround is gone |
 | — | `cargo fmt --check` was not enforced | — | — | `just lint-rust` = fmt check + clippy `--all-targets` (native and wasm32); CI runs it |
 
-- **F2, transition.** `CRK_TRUSTED_PROXY_HOPS` was not yet on `origin/claude/project-thread-2cod8g` (`7e9291c`) when
-  this was verified, so the demo api also keeps `CRK_TRUST_FORWARDED_FOR=true`. That is safe with the new nginx:
-  it sends exactly one XFF entry, so the leftmost (old flag) and the 1-hop-from-the-right (new var) entries are the
-  same address. Remove the old flag once the backend change lands. The API port itself (127.0.0.1:8080) is not
-  behind nginx; a client that reaches it directly can still set XFF.
+- **F2.** Backend now reads only `CRK_TRUSTED_PROXY_HOPS` (old `CRK_TRUST_FORWARDED_FOR` removed; server refuses to start if set). Demo uses hops=1 behind nginx, which sends exactly one XFF entry. The API port (127.0.0.1:8080) is not behind nginx; with hops=1 a direct client could set XFF, so it is bound to loopback only.
 - **F8, verification.** `docker compose build` could not fetch crates through this sandbox's TLS proxy, so the
   image was not built here. `commercerack bootstrap --if-missing` was run twice against a fresh database with the
   backend binary at `7e9291c` (same id, exit 0 both times; migrations ran inside bootstrap).
