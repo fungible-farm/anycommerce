@@ -1,0 +1,142 @@
+//! Thin wasm_bindgen layer: JSON-compatible values in/out (plain objects, never `Map`),
+//! domain errors thrown as `{code, field?, message, details?}` objects. No logic lives here.
+
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+use wasm_bindgen::prelude::*;
+
+use crate::address::{self, Address};
+use crate::cart::{self, Line, QtyMode};
+use crate::checkout::{self, Checkout, Event};
+use crate::error::DomainError;
+use crate::money::{self, Money};
+
+type JsResult = Result<JsValue, JsValue>;
+
+fn to_js<T: Serialize + ?Sized>(v: &T) -> JsResult {
+    v.serialize(&serde_wasm_bindgen::Serializer::json_compatible())
+        .map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+fn from_js<T: DeserializeOwned>(v: JsValue) -> Result<T, JsValue> {
+    serde_wasm_bindgen::from_value(v).map_err(|e| err(&DomainError::new("invalid_input", e.to_string())))
+}
+
+fn err(e: &DomainError) -> JsValue {
+    to_js(e).unwrap_or_else(|x| x)
+}
+
+fn ok<T: Serialize>(r: Result<T, DomainError>) -> JsResult {
+    r.map_err(|e| err(&e)).and_then(|v| to_js(&v))
+}
+
+#[wasm_bindgen(js_name = coreVersion)]
+pub fn core_version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
+}
+
+// ---------------------------------------------------------------- money
+
+#[wasm_bindgen(js_name = formatMoney)]
+pub fn format_money(m: JsValue) -> Result<String, JsValue> {
+    from_js::<Money>(m)?.format().map_err(|e| err(&e))
+}
+
+#[wasm_bindgen(js_name = moneyToDecimal)]
+pub fn money_to_decimal(m: JsValue) -> Result<String, JsValue> {
+    from_js::<Money>(m)?.to_decimal().map_err(|e| err(&e))
+}
+
+#[wasm_bindgen(js_name = parseMoney)]
+pub fn parse_money(s: &str, currency: &str) -> JsResult {
+    ok(Money::parse(s, currency))
+}
+
+#[wasm_bindgen(js_name = addMoney)]
+pub fn add_money(a: JsValue, b: JsValue) -> JsResult {
+    ok(from_js::<Money>(a)?.checked_add(&from_js(b)?))
+}
+
+#[wasm_bindgen(js_name = subtractMoney)]
+pub fn subtract_money(a: JsValue, b: JsValue) -> JsResult {
+    ok(from_js::<Money>(a)?.checked_sub(&from_js(b)?))
+}
+
+#[wasm_bindgen(js_name = multiplyMoney)]
+pub fn multiply_money(m: JsValue, qty: i32) -> JsResult {
+    ok(from_js::<Money>(m)?.checked_mul(i64::from(qty)))
+}
+
+#[wasm_bindgen(js_name = currencyExponent)]
+pub fn currency_exponent(code: &str) -> Result<u32, JsValue> {
+    money::exponent(code).map_err(|e| err(&e))
+}
+
+// ---------------------------------------------------------------- cart
+
+/// Returns the integer quantity or throws `{code, field: "quantity", message}`.
+/// `available`: sellable stock, `null`/`undefined` = unlimited. `mode`: "add" | "update".
+#[wasm_bindgen(js_name = validateQuantity)]
+pub fn validate_quantity(qty: f64, available: Option<f64>, in_cart: f64, mode: JsValue) -> Result<i32, JsValue> {
+    let mode: QtyMode = from_js(mode)?;
+    // stock counts come from JSON integers; saturate rather than trust floats
+    let available = available.map(|a| a as i64);
+    cart::validate_quantity(qty, available, in_cart as i64, mode)
+        .map(|q| q as i32)
+        .map_err(|e| err(&e))
+}
+
+#[wasm_bindgen(js_name = summarizeLines)]
+pub fn summarize_lines(lines: JsValue, currency: &str) -> JsResult {
+    ok(cart::summarize(&from_js::<Vec<Line>>(lines)?, currency))
+}
+
+// ---------------------------------------------------------------- address
+
+/// Returns the normalized address or throws `{code: "invalid_address", details: [{field, code, message}]}`.
+#[wasm_bindgen(js_name = validateAddress)]
+pub fn validate_address(a: JsValue) -> JsResult {
+    ok(address::validate_address(&from_js::<Address>(a)?).map_err(|errs| {
+        DomainError::new("invalid_address", errs[0].message.clone()).with_details(errs)
+    }))
+}
+
+#[wasm_bindgen(js_name = validateEmail)]
+pub fn validate_email(email: &str) -> Result<String, JsValue> {
+    address::validate_email(email).map_err(|e| err(&e))
+}
+
+#[wasm_bindgen]
+pub fn countries() -> JsResult {
+    to_js(&address::countries())
+}
+
+#[wasm_bindgen]
+pub fn regions(country: &str) -> JsResult {
+    to_js(address::regions(country))
+}
+
+#[wasm_bindgen(js_name = postalCodeRequired)]
+pub fn postal_code_required(country: &str) -> bool {
+    address::postal_code_required(country)
+}
+
+// ---------------------------------------------------------------- checkout
+
+#[wasm_bindgen(js_name = checkoutInit)]
+pub fn checkout_init() -> JsResult {
+    to_js(&Checkout::default())
+}
+
+/// `(state, event) → next state`, or throws `{code: "invalid_transition" | …}`.
+#[wasm_bindgen(js_name = checkoutApply)]
+pub fn checkout_apply(state: JsValue, event: JsValue) -> JsResult {
+    let s: Checkout = from_js(state)?;
+    let e: Event = from_js(event)?;
+    ok(checkout::apply(&s, e))
+}
+
+#[wasm_bindgen(js_name = checkoutReachable)]
+pub fn checkout_reachable(state: JsValue) -> JsResult {
+    to_js(&checkout::reachable(&from_js(state)?))
+}

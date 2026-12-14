@@ -1,28 +1,14 @@
-use wasm_bindgen::prelude::*;
+//! Storefront domain core: pure Rust (money, cart, address, checkout) + a thin wasm_bindgen layer
+//! (`wasm`, wasm32 only). Native: `cargo test` (unit + proptest). Wasm: `wasm-pack test --node`.
 
-pub mod dispatch;
-pub mod product;
+pub mod address;
 pub mod cart;
-pub mod validation;
-pub mod utils;
+pub mod checkout;
+pub mod error;
+pub mod money;
 
-// Re-export main types
-pub use dispatch::*;
-pub use product::*;
-pub use cart::*;
-pub use validation::*;
-pub use utils::*;
+pub use error::DomainError;
+pub use money::Money;
 
-#[wasm_bindgen(start)]
-pub fn init() {
-    // Set panic hook for better error messages in browser console
-    #[cfg(feature = "console_error_panic_hook")]
-    console_error_panic_hook::set_once();
-
-    utils::log("AnyCommerce WASM module initialized");
-}
-
-#[wasm_bindgen]
-pub fn version() -> String {
-    env!("CARGO_PKG_VERSION").to_string()
-}
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;
