@@ -29,13 +29,29 @@ first (cargo/proptest, vitest or Playwright), then the fix.
 - **#6, password.** The native e2e harness (`just e2e`, `just demo-native`) still bootstraps with the fixture's
   synthetic password. It runs on 127.0.0.1, and the Playwright admin calls need a known credential. Only the Docker
   demo, the one that might be published, generates its password.
-- **Not done: the backend order-pending TTL and `commercerack bootstrap --if-missing`** (another branch). Neither was
-  on `origin/claude/project-thread-2cod8g` (`83c0e06`) when this was verified, so the demo `setup` keeps its
-  conflict-tolerant bootstrap. Until the TTL lands, unpaid orders still hold stock. The awaiting-payment bar (#3)
-  makes them reachable, but they do not expire.
+- **Backend order-pending TTL and `commercerack bootstrap --if-missing`.** Both are now on the backend branch
+  (`0104b0a` and later). The demo `setup` runs `bootstrap --if-missing` on the runtime image (round 2, F8).
 
 ## Found while fixing
 
 - ShippingStep chose its default rate at mount, before the rates had loaded, so nothing was preselected and
   *Continue* without a click failed with "Choose a shipping method". It now preselects the cheapest rate once the
   rates arrive and shows a loading state (fixed with #2; covered by the e2e `toReview` helper).
+
+## Round 2 (`fb80bef`, /mnt review round-2, anycommerce sections + F2)
+
+| # | Finding | Verdict | Test that failed first | Fix |
+|---|---|---|---|---|
+| F7 | A `partially_paid` order (gift card covered part) lost the "awaiting payment" bar and "Pay now" | Confirmed: `OrderView` settled anything not `pending` and offered payment only for `pending`. | cargo unit + proptest `order::amount_due`; wasm-pack `order_amount_due_is_money_or_null`; vitest core + OrderView (*part-paid keeps the marker, "Pay $5.00 now"*); e2e part capture → "Partially paid", Due, bar still shown | Rust `order::amount_due` (mirrors the backend's `amount_due`: `open` + `pending`/`authorized`/`partially_paid` with `total − paid > 0`) → wasm `orderAmountDue` → `OrderView` drives the marker, the Pay button and "Payment processing" from it |
+| F2 | nginx appended the client's `X-Forwarded-For` (`$proxy_add_x_forwarded_for`), so a trusting API rate-limited by a client-chosen key | Confirmed (nginx half; the backend half is on the backend branch). | vitest `deploy.test.ts`: XFF must be `$remote_addr`, X-Real-IP set; compose api has `CRK_TRUSTED_PROXY_HOPS: "1"` | nginx overwrites XFF with `$remote_addr`; demo api sets `CRK_TRUSTED_PROXY_HOPS=1` |
+| F8 | Demo `setup` swallowed any `conflict` with `grep` | Confirmed. | vitest `deploy.test.ts`: setup uses `--if-missing`, no grep, no build stage | `bootstrap --if-missing` on the distroless runtime image (bootstrap migrates first); the build-stage shell workaround is gone |
+| — | `cargo fmt --check` was not enforced | — | — | `just lint-rust` = fmt check + clippy `--all-targets` (native and wasm32); CI runs it |
+
+- **F2, transition.** `CRK_TRUSTED_PROXY_HOPS` was not yet on `origin/claude/project-thread-2cod8g` (`7e9291c`) when
+  this was verified, so the demo api also keeps `CRK_TRUST_FORWARDED_FOR=true`. That is safe with the new nginx:
+  it sends exactly one XFF entry, so the leftmost (old flag) and the 1-hop-from-the-right (new var) entries are the
+  same address. Remove the old flag once the backend change lands. The API port itself (127.0.0.1:8080) is not
+  behind nginx; a client that reaches it directly can still set XFF.
+- **F8, verification.** `docker compose build` could not fetch crates through this sandbox's TLS proxy, so the
+  image was not built here. `commercerack bootstrap --if-missing` was run twice against a fresh database with the
+  backend binary at `7e9291c` (same id, exit 0 both times; migrations ran inside bootstrap).
