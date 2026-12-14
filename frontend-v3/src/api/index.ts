@@ -1,113 +1,100 @@
-import axios from 'axios';
-import type { ApiRequest, ApiResponse, QueueType } from '@/types';
+// REST client for the CommerceRack storefront API (/storefront/api/v1).
+// Tenant is selected by X-Shop-Domain (VITE_SHOP_DOMAIN, default "localhost").
+import type { Cart, Collection, Page, Product, ProductQuery } from '@/types';
 
-class ApiClient {
-  private endpoint: string;
-  private dispatchQueue: any = null;
-
-  constructor(endpoint = '/jsonapi/') {
-    this.endpoint = endpoint;
-    this.initQueue();
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
   }
-
-  private async initQueue() {
-    try {
-      const { DispatchQueue, QueueType } = await import('@wasm/anycommerce_wasm');
-      this.dispatchQueue = new DispatchQueue(this.endpoint);
-    } catch (err) {
-      console.error('Failed to initialize dispatch queue:', err);
-    }
-  }
-
-  async dispatch(requests: ApiRequest[], queueType: QueueType = 0): Promise<ApiResponse> {
-    try {
-      // Ensure queue is initialized
-      if (!this.dispatchQueue) {
-        await this.initQueue();
-      }
-
-      // Add requests to queue
-      for (const request of requests) {
-        this.dispatchQueue.push(queueType, request);
-      }
-
-      // Get batch
-      const batch = this.dispatchQueue.get_batch(queueType);
-
-      // Send to API
-      const response = await axios.post(this.endpoint, batch);
-
-      return response.data;
-    } catch (err) {
-      console.error('API dispatch failed:', err);
-      throw err;
-    }
-  }
-
-  async productGet(pid: string, withVariations = true, withInventory = true): Promise<any> {
-    const request: ApiRequest = {
-      _cmd: 'appProductGet',
-      pid,
-      withVariations: withVariations ? 1 : 0,
-      withInventory: withInventory ? 1 : 0,
-    };
-
-    const response = await this.dispatch([request]);
-    return response;
-  }
-
-  async cartCreate(): Promise<any> {
-    const request: ApiRequest = {
-      _cmd: 'appCartCreate',
-    };
-
-    // Use immutable queue for cart operations
-    const response = await this.dispatch([request], 1);
-    return response;
-  }
-
-  async cartDetail(cartId: string): Promise<any> {
-    const request: ApiRequest = {
-      _cmd: 'cartDetail',
-      _cartid: cartId,
-    };
-
-    const response = await this.dispatch([request], 1);
-    return response;
-  }
-
-  async cartItemAppend(cartId: string, sku: string, qty: number): Promise<any> {
-    const request: ApiRequest = {
-      _cmd: 'cartItemAppend',
-      _cartid: cartId,
-      sku,
-      qty,
-    };
-
-    const response = await this.dispatch([request], 1);
-    return response;
-  }
-
-  async categoryList(navcat?: string): Promise<any> {
-    const request: ApiRequest = {
-      _cmd: 'appCategoryList',
-      ...(navcat && { navcat }),
-    };
-
-    const response = await this.dispatch([request]);
-    return response;
-  }
-
-  async publicSearch(query: string): Promise<any> {
-    const request: ApiRequest = {
-      _cmd: 'appPublicSearch',
-      query,
-    };
-
-    const response = await this.dispatch([request]);
-    return response;
+  get isNotFound(): boolean {
+    return this.status === 404;
   }
 }
 
-export const api = new ApiClient();
+export interface ApiClientOptions {
+  baseUrl?: string;
+  shopDomain?: string;
+  fetch?: typeof fetch;
+}
+
+const seg = encodeURIComponent;
+
+export class ApiClient {
+  private readonly baseUrl: string;
+  private readonly shopDomain: string;
+  private readonly fetchFn: typeof fetch;
+
+  constructor(opts: ApiClientOptions = {}) {
+    this.baseUrl = opts.baseUrl ?? '/storefront/api/v1';
+    this.shopDomain = opts.shopDomain ?? 'localhost';
+    this.fetchFn = opts.fetch ?? ((...a) => globalThis.fetch(...a));
+  }
+
+  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'X-Shop-Domain': this.shopDomain,
+    };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await this.fetchFn(this.baseUrl + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    if (!res.ok) {
+      const e = (data as { error?: { code?: string; message?: string } } | null)?.error;
+      throw new ApiError(res.status, e?.code ?? `http_${res.status}`, e?.message ?? (text || res.statusText));
+    }
+    return data as T;
+  }
+
+  productGet(handle: string): Promise<Product> {
+    return this.request('GET', `/products/${seg(handle)}`);
+  }
+
+  productList(q: ProductQuery = {}): Promise<Page<Product>> {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') p.set(k, String(v));
+    const qs = p.toString();
+    return this.request('GET', `/products${qs ? `?${qs}` : ''}`);
+  }
+
+  categoryList(): Promise<Collection[]>;
+  categoryList(handle: string): Promise<Collection>;
+  categoryList(handle?: string): Promise<Collection[] | Collection> {
+    return this.request('GET', handle ? `/collections/${seg(handle)}` : '/collections');
+  }
+
+  async publicSearch(query: string): Promise<Product[]> {
+    return (await this.productList({ q: query })).items;
+  }
+
+  cartCreate(): Promise<Cart> {
+    return this.request('POST', '/carts');
+  }
+
+  cartDetail(cartId: string): Promise<Cart> {
+    return this.request('GET', `/carts/${seg(cartId)}`);
+  }
+
+  cartItemAppend(cartId: string, variantId: string, quantity: number): Promise<Cart> {
+    return this.request('POST', `/carts/${seg(cartId)}/lines`, { variant_id: variantId, quantity });
+  }
+}
+
+export const api = new ApiClient({
+  shopDomain: import.meta.env.VITE_SHOP_DOMAIN || 'localhost',
+});
 export default api;

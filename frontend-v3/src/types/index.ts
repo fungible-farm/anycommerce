@@ -1,80 +1,104 @@
-// Core types for AnyCommerce Vue3 frontend
+// Storefront API v1 shapes (commercerack-backend, /storefront/api/v1). Additive fields may appear.
+
+/** Integer minor units + ISO 4217 code. Never convert to float. */
+export interface Money {
+  amount_minor: number;
+  currency: string;
+}
+
+export interface ProductOption {
+  id: string;
+  name: string;
+  position: number;
+  values: string[];
+}
+
+export interface Variant {
+  id: string;
+  product_id: string;
+  title: string;
+  sku: string | null;
+  barcode: string | null;
+  price: Money;
+  compare_at_price: Money | null;
+  weight_g: number;
+  position: number;
+  options: string[];
+  /** Sellable stock; null = unlimited. */
+  available: number | null;
+}
 
 export interface Product {
-  pid: string;
-  '@variations': Variation[];
-  '@inventory': Record<string, InventoryItem>;
-  '%attribs': Record<string, any>;
-}
-
-export interface Variation {
   id: string;
-  prompt: string;
-  type: string;
-  '@options': VariationOption[];
+  handle: string;
+  title: string;
+  description: string;
+  status: 'draft' | 'active' | 'archived';
+  vendor: string;
+  product_type: string;
+  tags: string[];
+  options: ProductOption[];
+  variants: Variant[];
+  created_at: string;
+  updated_at: string;
 }
 
-export interface VariationOption {
-  v: string;
-  prompt: string;
-  price_mod?: number;
+export interface Collection {
+  id: string;
+  handle: string;
+  title: string;
+  description: string;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
-export interface InventoryItem {
-  SKU: string;
-  AVAILABLE: string;
-  ONSHELF: string;
+export interface Page<T> {
+  items: T[];
+  next: string | null;
 }
 
-export interface CartItem {
-  sku: string;
-  pid: string;
-  prod_name: string;
-  qty: number;
-  base_price: number;
-  price: number;
-  variations?: Record<string, string>;
+export interface ProductQuery {
+  q?: string;
+  collection?: string;
+  limit?: number;
+  after?: string;
 }
 
-export interface CartSummary {
-  items_total: number;
-  shipping_total: number;
-  tax_total: number;
-  discount_total: number;
-  balance_due: number;
+export interface CartLine {
+  variant_id: string;
+  product_id: string;
+  product_title: string;
+  product_handle: string;
+  variant_title: string;
+  sku: string | null;
+  quantity: number;
+  unit_price: Money;
+  line_total: Money;
+  available: number | null;
+}
+
+export interface CartTotals {
+  subtotal: Money;
+  discount: Money;
+  shipping: Money;
+  tax: Money;
+  total: Money;
 }
 
 export interface Cart {
-  cart_id: string;
-  '@ITEMS': CartItem[];
-  sum: CartSummary;
-  want: CheckoutPreferences;
-  coupons: string[];
+  id: string;
+  customer_id?: string | null;
+  email?: string | null;
+  currency: string;
+  shipping_address?: unknown;
+  status?: string;
+  lines: CartLine[];
+  item_count: number;
+  totals: CartTotals;
+  updated_at?: string;
 }
 
-export interface CheckoutPreferences {
-  shipping_id?: string;
-  payby?: string;
-}
-
-export interface ApiRequest {
-  _cmd: string;
-  [key: string]: any;
-}
-
-export interface ApiResponse {
-  '@MESSAGES'?: ApiMessage[];
-  [key: string]: any;
-}
-
-export interface ApiMessage {
-  '@CODE': string;
-  '@TYPE': string;
-  '@TEXT': string;
-}
-
-export enum QueueType {
-  Mutable = 0,
-  Immutable = 1,
-  Passive = 2,
+export interface ApiErrorBody {
+  error: { code: string; message: string };
 }
