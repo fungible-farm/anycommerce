@@ -119,10 +119,11 @@ fmt-frontend:
     @echo "🎨 Formatting frontend code..."
     cd frontend-v3 && npm run format || npx prettier --write "src/**/*.{ts,vue,js}"
 
-# Lint Rust code
+# Lint Rust code: rustfmt check + clippy on lib, tests and the wasm boundary (CI: `just lint-rust`)
 lint-rust:
-    @echo "🔍 Linting Rust code..."
-    cd wasm-api && cargo clippy -- -D warnings
+    cd wasm-api && cargo fmt --check
+    cd wasm-api && cargo clippy --all-targets -- -D warnings
+    cd wasm-api && cargo clippy --all-targets --target wasm32-unknown-unknown -- -D warnings
 
 # Run all checks
 check: test-wasm lint-rust

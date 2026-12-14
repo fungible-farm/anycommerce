@@ -51,6 +51,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -64,6 +65,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend-v3/package-lock.json
+      - run: just lint-rust
       - run: just test-wasm
       - run: just test-frontend
       - run: just e2e-browsers
