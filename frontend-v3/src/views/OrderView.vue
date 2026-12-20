@@ -40,7 +40,7 @@ async function pay() {
   paying.value = true;
   error.value = null;
   try {
-    clientSecret.value = (await api.paymentIntent(order.value.id)).client_secret;
+    clientSecret.value = (await api.paymentIntent(order.value.id, props.cartId)).client_secret;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {

@@ -151,9 +151,11 @@ export class ApiClient {
     return this.request('GET', `/carts/${seg(cartId)}/order`);
   }
 
-  /** Stripe PaymentIntent for an order (only when the backend mounts commercerack-payments). */
-  paymentIntent(orderId: string): Promise<PaymentIntent> {
-    return this.request('POST', '/payments/intents', { order_id: orderId });
+  /** Stripe PaymentIntent for an order (only when the backend mounts commercerack-payments).
+   *  The backend only lets the order's signed-in customer or the guest holding its cart id pay it,
+   *  so pass the cart id whenever it is known. */
+  paymentIntent(orderId: string, cartId?: string): Promise<PaymentIntent> {
+    return this.request('POST', '/payments/intents', cartId ? { order_id: orderId, cart_id: cartId } : { order_id: orderId });
   }
 }
 
