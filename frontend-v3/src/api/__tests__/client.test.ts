@@ -149,11 +149,18 @@ describe('ApiClient (REST storefront)', () => {
     expect(calls[0]!.url).toBe('/storefront/api/v1/carts/c1/order');
   });
 
-  it('paymentIntent → POST /payments/intents {order_id}', async () => {
+  it('paymentIntent → POST /payments/intents {order_id, cart_id}', async () => {
     const { fn, calls } = mockFetch(201, { client_secret: 'pi_1_secret' });
-    const r = await new ApiClient({ fetch: fn }).paymentIntent('o1');
+    const r = await new ApiClient({ fetch: fn }).paymentIntent('o1', 'c1');
     expect(r.client_secret).toBe('pi_1_secret');
     expect(calls[0]!.url).toBe('/storefront/api/v1/payments/intents');
+    // guests prove ownership with the cart id (backend 404s an order id alone)
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ order_id: 'o1', cart_id: 'c1' });
+  });
+
+  it('paymentIntent without a cart id sends only order_id (signed-in customer)', async () => {
+    const { fn, calls } = mockFetch(201, { client_secret: 'pi_1_secret' });
+    await new ApiClient({ fetch: fn }).paymentIntent('o1');
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ order_id: 'o1' });
   });
 

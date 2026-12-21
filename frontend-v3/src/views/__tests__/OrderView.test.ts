@@ -40,7 +40,7 @@ describe('OrderView: resume payment for a placed order', () => {
     await flushPromises();
     await w.get('[data-testid="pay-order"]').trigger('click');
     await flushPromises();
-    expect(api.paymentIntent).toHaveBeenCalledWith('o1');
+    expect(api.paymentIntent).toHaveBeenCalledWith('o1', 'c1');
     const sp = w.getComponent(StripePayment);
     expect(sp.props('clientSecret')).toBe('pi_secret');
 
@@ -84,7 +84,7 @@ describe('OrderView: resume payment for a placed order', () => {
     expect(btn.text()).toBe('Pay $5.00 now');
     await btn.trigger('click');
     await flushPromises();
-    expect(api.paymentIntent).toHaveBeenCalledWith('o1');
+    expect(api.paymentIntent).toHaveBeenCalledWith('o1', 'c1');
   });
 
   it('a cancelled order clears the marker and offers no payment', async () => {

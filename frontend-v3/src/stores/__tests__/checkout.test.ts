@@ -143,7 +143,7 @@ describe('checkout store (wasm state machine + REST)', () => {
     api.checkout.mockResolvedValue({ id: 'o1', number: 1001 });
     api.paymentIntent.mockResolvedValue({ client_secret: 'pi_secret' });
     await s.placeOrder();
-    expect(api.paymentIntent).toHaveBeenCalledWith('o1');
+    expect(api.paymentIntent).toHaveBeenCalledWith('o1', 'c1');
     expect(s.step).toBe('payment');
     expect(s.clientSecret).toBe('pi_secret');
     s.completePayment('paid');

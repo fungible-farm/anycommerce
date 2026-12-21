@@ -159,7 +159,7 @@ export const useCheckoutStore = defineStore('checkout', {
       let pending = false;
       await this.remote(async () => {
         try {
-          this.clientSecret = (await api.paymentIntent(orderId)).client_secret;
+          this.clientSecret = (await api.paymentIntent(orderId, this.orderCartId ?? undefined)).client_secret;
         } catch (e) {
           // backend without commercerack-payments mounted → order stays payment-pending
           if (!(e instanceof ApiError && e.isNotFound)) throw e;
