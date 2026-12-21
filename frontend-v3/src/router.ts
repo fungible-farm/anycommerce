@@ -8,6 +8,8 @@ export const routes = [
   { path: '/cart', name: 'cart', component: () => import('@/views/CartView.vue') },
   { path: '/checkout', name: 'checkout', component: () => import('@/views/CheckoutView.vue') },
   { path: '/orders/:cartId', name: 'order', component: () => import('@/views/OrderView.vue'), props: true },
+  { path: '/auth/callback', name: 'auth-callback', component: () => import('@/views/AuthCallbackView.vue') },
+  { path: '/account', name: 'account', component: () => import('@/views/AccountView.vue') },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
 ];
 
