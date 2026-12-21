@@ -208,3 +208,16 @@ export interface PaymentIntent {
 export interface ApiErrorBody {
   error: { code: string; message: string };
 }
+
+/** `GET /customers/me` (backend CustomerProfile). */
+export interface CustomerProfile {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+  accepts_marketing: boolean;
+  /** password or linked SSO login */
+  registered: boolean;
+  created_at: string;
+}

@@ -3,14 +3,19 @@ import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useCartStore } from '@/stores/cart';
 import { stripeKey, useCheckoutStore } from '@/stores/checkout';
+import { useAuthStore } from '@/stores/auth';
 
 const cart = useCartStore();
 const checkout = useCheckoutStore();
+const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
 const q = ref('');
 
-onMounted(() => cart.load());
+onMounted(() => {
+  cart.load();
+  void auth.init();
+});
 
 function search() {
   router.push({ name: 'search', query: { q: q.value } });
@@ -25,6 +30,13 @@ function search() {
         <input v-model="q" type="search" name="q" placeholder="Search products" aria-label="Search products" />
         <button type="submit">Search</button>
       </form>
+      <span v-if="auth.enabled" class="account" data-testid="account">
+        <template v-if="auth.signedIn">
+          <RouterLink to="/account" data-testid="account-link">{{ auth.profile?.name || auth.profile?.email }}</RouterLink>
+          <button type="button" data-testid="sign-out" @click="auth.signOut()">Sign out</button>
+        </template>
+        <button v-else type="button" data-testid="sign-in" @click="auth.signIn(route.fullPath)">Sign in</button>
+      </span>
       <RouterLink to="/cart" data-testid="cart-link">Cart (<span data-testid="cart-count">{{ cart.itemCount }}</span>)</RouterLink>
     </header>
     <p v-if="checkout.pendingOrder && route.name !== 'order'" class="pending-order" data-testid="pending-order">

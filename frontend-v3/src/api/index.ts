@@ -1,7 +1,9 @@
 // REST client for the CommerceRack storefront API (/storefront/api/v1).
 // Tenant is selected by X-Shop-Domain (VITE_SHOP_DOMAIN, default "localhost").
+import { getAccessToken } from '@/auth';
 import type {
   Cart,
+  CustomerProfile,
   CartPatch,
   Collection,
   CollectionDetail,
@@ -31,6 +33,8 @@ export interface ApiClientOptions {
   baseUrl?: string;
   shopDomain?: string;
   fetch?: typeof fetch;
+  /** Bearer for signed-in customers (the Zitadel access token); `null` = anonymous. */
+  token?: () => string | null;
 }
 
 const seg = encodeURIComponent;
@@ -39,8 +43,10 @@ export class ApiClient {
   private readonly baseUrl: string;
   private readonly shopDomain: string;
   private readonly fetchFn: typeof fetch;
+  private readonly token: () => string | null;
 
   constructor(opts: ApiClientOptions = {}) {
+    this.token = opts.token ?? (() => null);
     this.baseUrl = opts.baseUrl ?? '/storefront/api/v1';
     this.shopDomain = opts.shopDomain ?? 'localhost';
     this.fetchFn = opts.fetch ?? ((...a) => globalThis.fetch(...a));
@@ -52,6 +58,8 @@ export class ApiClient {
       'X-Shop-Domain': this.shopDomain,
     };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const t = this.token();
+    if (t) headers.Authorization = `Bearer ${t}`;
     const res = await this.fetchFn(this.baseUrl + path, {
       method,
       headers,
@@ -69,6 +77,11 @@ export class ApiClient {
       throw new ApiError(res.status, e?.code ?? `http_${res.status}`, e?.message ?? (text || res.statusText));
     }
     return data as T;
+  }
+
+  /** The signed-in customer (401 when anonymous). */
+  me(): Promise<CustomerProfile> {
+    return this.request('GET', '/customers/me');
   }
 
   productGet(handle: string): Promise<Product> {
@@ -161,5 +174,6 @@ export class ApiClient {
 
 export const api = new ApiClient({
   shopDomain: import.meta.env.VITE_SHOP_DOMAIN || 'localhost',
+  token: getAccessToken,
 });
 export default api;
