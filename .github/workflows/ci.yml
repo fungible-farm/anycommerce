@@ -1,4 +1,5 @@
-# CI: every step calls a justfile recipe so `just ci-rust` / `just ci-frontend` reproduce CI locally.
+# CI: build, lint and tests. Every step is a justfile recipe: `just ci-rust`, `just ci-frontend`,
+# `just ci-docker` reproduce CI locally. Storefront×API e2e lives in e2e.yml.
 name: ci
 
 on:
@@ -11,12 +12,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: never
 
 jobs:
   rust:
-    name: wasm-api (fmt, clippy, test native + node)
+    name: wasm-api (fmt, clippy native + wasm32, test native + node)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -36,7 +40,7 @@ jobs:
       - run: just ci-rust
 
   frontend:
-    name: frontend-v3 (vue-tsc + vite build)
+    name: frontend-v3 (vitest + vue-tsc + vite build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -57,7 +61,7 @@ jobs:
       - run: just ci-frontend
 
   docker:
-    name: docker image builds + MIME smoke test
+    name: docker image builds + smoke test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

@@ -1,5 +1,12 @@
 import { defineStore } from 'pinia';
-import type { Cart, CartItem } from '@/types';
+import { api, ApiError } from '@/api';
+import { validateQuantity } from '@/lib/core';
+import type { Cart } from '@/types';
+import { useCheckoutStore } from './checkout';
+
+export const CART_ID_KEY = 'crk.cartId';
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export const useCartStore = defineStore('cart', {
   state: () => ({
@@ -9,152 +16,87 @@ export const useCartStore = defineStore('cart', {
   }),
 
   getters: {
-    itemCount(): number {
-      if (!this.cart) return 0;
-      return this.cart['@ITEMS'].reduce((sum, item) => sum + item.qty, 0);
-    },
-
-    isEmpty(): boolean {
-      return !this.cart || this.cart['@ITEMS'].length === 0;
-    },
-
-    total(): number {
-      return this.cart?.sum.balance_due || 0;
-    },
+    itemCount: (s): number => s.cart?.item_count ?? 0,
+    isEmpty: (s): boolean => !s.cart || s.cart.lines.length === 0,
+    quantityOf: (s) => (variantId: string): number =>
+      s.cart?.lines.find((l) => l.variant_id === variantId)?.quantity ?? 0,
   },
 
   actions: {
-    async createCart() {
+    async load() {
+      const id = localStorage.getItem(CART_ID_KEY);
+      if (!id) return;
+      try {
+        this.cart = await api.cartDetail(id);
+      } catch (e) {
+        if (e instanceof ApiError && e.isNotFound) this.forget();
+        else this.error = message(e);
+      }
+    },
+
+    async ensureCart(): Promise<Cart> {
+      if (this.cart) return this.cart;
+      const c = await api.cartCreate();
+      localStorage.setItem(CART_ID_KEY, c.id);
+      this.cart = c;
+      return c;
+    },
+
+    /** Run a cart mutation with loading/error bookkeeping; errors are rethrown for the caller.
+     *  `lines`: items changed (an ongoing checkout re-quotes); `promo`: codes changed (re-quote only if the
+     *  chosen rate no longer applies). */
+    async mutate(f: () => Promise<Cart>, change: 'lines' | 'promo' = 'lines') {
       this.loading = true;
       this.error = null;
-
       try {
-        // Initialize WASM cart manager
-        const { CartManager } = await import('@wasm/anycommerce_wasm');
-        const manager = new CartManager();
-
-        const cartId = `cart_${Date.now()}`;
-        const cart = manager.create_cart(cartId);
-
-        this.cart = cart;
-
-        // Store cart ID in localStorage
-        localStorage.setItem('cartId', cartId);
-
-        return cart;
-      } catch (err) {
-        this.error = err instanceof Error ? err.message : 'Failed to create cart';
-        throw err;
+        this.cart = await f();
+        useCheckoutStore().cartChanged(change, this.cart); // quoted rates in an ongoing checkout may be stale
+      } catch (e) {
+        this.error = message(e);
+        throw e;
       } finally {
         this.loading = false;
       }
     },
 
-    async addItem(item: CartItem) {
-      if (!this.cart) {
-        await this.createCart();
-      }
-
-      this.loading = true;
-      this.error = null;
-
-      try {
-        const { CartManager } = await import('@wasm/anycommerce_wasm');
-        const manager = new CartManager();
-
-        // Load current cart
-        if (this.cart) {
-          manager.load_cart(this.cart);
-        }
-
-        // Add item
-        const updatedCart = manager.add_item(this.cart!.cart_id, item);
-        this.cart = updatedCart;
-
-        return updatedCart;
-      } catch (err) {
-        this.error = err instanceof Error ? err.message : 'Failed to add item';
-        throw err;
-      } finally {
-        this.loading = false;
-      }
+    /** `available`: variant stock (null = unlimited); quantity rules run in the wasm core first. */
+    async addLine(variantId: string, quantity = 1, available: number | null = null) {
+      await this.mutate(async () => {
+        const q = validateQuantity(quantity, available, this.quantityOf(variantId), 'add');
+        const c = await this.ensureCart();
+        return api.cartItemAppend(c.id, variantId, q);
+      });
     },
 
-    async updateQuantity(sku: string, qty: number) {
-      if (!this.cart) return;
-
-      this.loading = true;
-      this.error = null;
-
-      try {
-        const { CartManager } = await import('@wasm/anycommerce_wasm');
-        const manager = new CartManager();
-
-        manager.load_cart(this.cart);
-        const updatedCart = manager.update_item(this.cart.cart_id, sku, qty);
-        this.cart = updatedCart;
-
-        return updatedCart;
-      } catch (err) {
-        this.error = err instanceof Error ? err.message : 'Failed to update item';
-        throw err;
-      } finally {
-        this.loading = false;
-      }
+    /** Set a line's quantity (0 removes). */
+    async setQuantity(variantId: string, quantity: number, available: number | null = null) {
+      await this.mutate(async () => {
+        const q = validateQuantity(quantity, available, 0, 'update');
+        const c = await this.ensureCart();
+        return api.cartLineSet(c.id, variantId, q);
+      });
     },
 
-    async removeItem(sku: string) {
-      if (!this.cart) return;
-
-      this.loading = true;
-      this.error = null;
-
-      try {
-        const { CartManager } = await import('@wasm/anycommerce_wasm');
-        const manager = new CartManager();
-
-        manager.load_cart(this.cart);
-        const updatedCart = manager.remove_item(this.cart.cart_id, sku);
-        this.cart = updatedCart;
-
-        return updatedCart;
-      } catch (err) {
-        this.error = err instanceof Error ? err.message : 'Failed to remove item';
-        throw err;
-      } finally {
-        this.loading = false;
-      }
+    async applyDiscount(code: string) {
+      await this.mutate(async () => api.cartDiscountApply((await this.ensureCart()).id, code.trim()), 'promo');
     },
 
-    async clearCart() {
-      if (!this.cart) return;
-
-      this.loading = true;
-      this.error = null;
-
-      try {
-        const { CartManager } = await import('@wasm/anycommerce_wasm');
-        const manager = new CartManager();
-
-        manager.load_cart(this.cart);
-        const updatedCart = manager.clear_cart(this.cart.cart_id);
-        this.cart = updatedCart;
-
-        return updatedCart;
-      } catch (err) {
-        this.error = err instanceof Error ? err.message : 'Failed to clear cart';
-        throw err;
-      } finally {
-        this.loading = false;
-      }
+    async removeDiscount(code: string) {
+      await this.mutate(async () => api.cartDiscountRemove((await this.ensureCart()).id, code), 'promo');
     },
 
-    loadFromStorage() {
-      const cartId = localStorage.getItem('cartId');
-      if (cartId) {
-        // Would load from API in production
-        console.log('Cart ID from storage:', cartId);
-      }
+    async applyGiftCard(code: string) {
+      await this.mutate(async () => api.cartGiftCardApply((await this.ensureCart()).id, code.trim()), 'promo');
+    },
+
+    async removeGiftCard(id: string) {
+      await this.mutate(async () => api.cartGiftCardRemove((await this.ensureCart()).id, id), 'promo');
+    },
+
+    /** Drop the local cart (it was checked out, or the server forgot it). */
+    forget() {
+      localStorage.removeItem(CART_ID_KEY);
+      this.cart = null;
     },
   },
 });

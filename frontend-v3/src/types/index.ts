@@ -1,82 +1,223 @@
-// Core types for AnyCommerce Vue3 frontend
+// Storefront API v1 shapes (commercerack-backend, /storefront/api/v1). Additive fields may appear.
+
+/** Integer minor units + ISO 4217 code. Never convert to float. */
+export interface Money {
+  amount_minor: number;
+  currency: string;
+}
+
+export interface ProductOption {
+  id: string;
+  name: string;
+  position: number;
+  values: string[];
+}
+
+export interface Variant {
+  id: string;
+  product_id: string;
+  title: string;
+  sku: string | null;
+  barcode: string | null;
+  price: Money;
+  compare_at_price: Money | null;
+  weight_g: number;
+  position: number;
+  options: string[];
+  /** Sellable stock; null = unlimited. */
+  available: number | null;
+}
 
 export interface Product {
-  pid: string;
-  '@variations': Variation[];
-  '@inventory': Record<string, InventoryItem>;
-  '%attribs': Record<string, any>;
-}
-
-export interface Variation {
   id: string;
-  prompt: string;
-  type: string;
-  '@options': VariationOption[];
+  handle: string;
+  title: string;
+  description: string;
+  status: 'draft' | 'active' | 'archived';
+  vendor: string;
+  product_type: string;
+  tags: string[];
+  options: ProductOption[];
+  variants: Variant[];
+  created_at: string;
+  updated_at: string;
 }
 
-export interface VariationOption {
-  v: string;
-  prompt: string;
-  price_mod?: number;
+export interface Collection {
+  id: string;
+  handle: string;
+  title: string;
+  description: string;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
-export interface InventoryItem {
-  SKU: string;
-  AVAILABLE: string;
-  ONSHELF: string;
+export interface CollectionDetail extends Collection {
+  /** First page of the collection's products, in collection order. */
+  products: Product[];
+  /** Cursor for `/products?collection=&after=`; null when there are no more. */
+  products_next: string | null;
 }
 
-export interface CartItem {
-  sku: string;
-  pid: string;
-  prod_name: string;
-  qty: number;
-  base_price: number;
-  price: number;
-  variations?: Record<string, string>;
+export interface Page<T> {
+  items: T[];
+  next: string | null;
 }
 
-export interface CartSummary {
-  items_total: number;
-  shipping_total: number;
-  tax_total: number;
-  discount_total: number;
-  balance_due: number;
+export interface ProductQuery {
+  q?: string;
+  collection?: string;
+  limit?: number;
+  after?: string;
+}
+
+export interface CartLine {
+  variant_id: string;
+  product_id: string;
+  product_title: string;
+  product_handle: string;
+  variant_title: string;
+  sku: string | null;
+  quantity: number;
+  unit_price: Money;
+  line_total: Money;
+  available: number | null;
+}
+
+export interface CartTotals {
+  subtotal: Money;
+  discount: Money;
+  shipping: Money;
+  tax: Money;
+  /** (subtotal − discount) + shipping + tax */
+  total: Money;
+  /** Gift card tender checkout will debit (≤ total). */
+  gift_cards?: Money;
+  /** Left to pay by card: total − gift_cards. */
+  due?: Money;
+}
+
+export interface AppliedDiscount {
+  code: string;
+  kind: 'percentage' | 'fixed';
+  /** 0 when not applicable. */
+  amount: Money;
+  applicable: boolean;
+  /** Why it does not apply; null when applicable. */
+  message: string | null;
+}
+
+export interface AppliedGiftCard {
+  id: string;
+  last4: string;
+  balance: Money;
+  /** What checkout will debit from this card. */
+  amount: Money;
+  message: string | null;
+}
+
+/** Backend `Address` (ISO 3166-1 alpha-2 country). */
+export interface Address {
+  first_name: string;
+  last_name: string;
+  company: string;
+  line1: string;
+  line2: string;
+  city: string;
+  region: string;
+  postal_code: string;
+  country: string;
+  phone: string;
 }
 
 export interface Cart {
-  cart_id: string;
-  '@ITEMS': CartItem[];
-  sum: CartSummary;
-  want: CheckoutPreferences;
-  coupons: string[];
+  id: string;
+  customer_id?: string | null;
+  email?: string | null;
+  currency: string;
+  shipping_address?: Address | null;
+  shipping_rate?: ShippingRate | null;
+  tax_lines?: TaxLine[];
+  discount_codes?: AppliedDiscount[];
+  gift_cards?: AppliedGiftCard[];
+  status?: string;
+  lines: CartLine[];
+  item_count: number;
+  totals: CartTotals;
+  updated_at?: string;
 }
 
-export interface CheckoutPreferences {
-  shipping_id?: string;
-  payby?: string;
+export interface CartPatch {
+  email?: string;
+  shipping_address?: Address;
+  shipping_rate_id?: string;
 }
 
-export interface ApiRequest {
-  _cmd: string;
-  [key: string]: any;
+export interface ShippingRate {
+  rate_id: string;
+  name: string;
+  price: Money;
 }
 
-export interface ApiResponse {
-  '@MESSAGES'?: ApiMessage[];
-  [key: string]: any;
+export interface TaxLine {
+  name: string;
+  rate_bps: number;
+  amount: Money;
 }
 
-export interface ApiMessage {
-  '@CODE': string;
-  '@TYPE': string;
-  '@TEXT': string;
+export interface OrderLine {
+  id: string;
+  variant_id: string | null;
+  product_id: string | null;
+  sku: string | null;
+  title: string;
+  variant_title: string;
+  unit_price: Money;
+  quantity: number;
+  total: Money;
 }
 
-// erasableSyntaxOnly forbids `enum`; const object + union type is the erasable equivalent.
-export const QueueType = {
-  Mutable: 0,
-  Immutable: 1,
-  Passive: 2,
-} as const;
-export type QueueType = (typeof QueueType)[keyof typeof QueueType];
+export interface Order {
+  id: string;
+  number: number;
+  email: string;
+  currency: string;
+  subtotal: Money;
+  shipping: Money;
+  tax: Money;
+  discount: Money;
+  total: Money;
+  paid: Money;
+  status: string;
+  financial_status: string;
+  fulfillment_status: string;
+  shipping_address: Address | null;
+  lines: OrderLine[];
+  created_at: string;
+}
+
+export interface PaymentIntent {
+  id: string;
+  stripe_intent_id: string;
+  client_secret: string;
+  amount_minor: number;
+  currency: string;
+}
+
+export interface ApiErrorBody {
+  error: { code: string; message: string };
+}
+
+/** `GET /customers/me` (backend CustomerProfile). */
+export interface CustomerProfile {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+  accepts_marketing: boolean;
+  /** password or linked SSO login */
+  registered: boolean;
+  created_at: string;
+}
