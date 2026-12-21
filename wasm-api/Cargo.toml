@@ -1,9 +1,8 @@
 [package]
 name = "anycommerce-wasm"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-authors = ["AnyCommerce Team"]
-description = "Rust/WASM API layer for AnyCommerce e-commerce platform"
+description = "Storefront domain core (money, cart, address, checkout) for the AnyCommerce Vue UI, compiled to wasm"
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
@@ -12,19 +11,27 @@ wasm-opt = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+iso_currency = "0.7"
+iso_country = "0.1"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
 serde-wasm-bindgen = "0.6"
-js-sys = "0.3"
-web-sys = { version = "0.3", features = ["console"] }
-thiserror = "2.0"
 
 [dev-dependencies]
+serde_json = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+proptest = "1.12"
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 wasm-bindgen-test = "0.3"
+js-sys = "0.3"
 
 [profile.release]
-opt-level = "z"  # Optimize for size
-lto = true       # Enable Link Time Optimization
+opt-level = "z"
+lto = true
 codegen-units = 1
-panic = "abort"  # Smaller binary size
+panic = "abort"
