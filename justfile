@@ -90,6 +90,31 @@ docker-build:
     @echo "🐳 Building Docker image..."
     docker build -t anycommerce-v3:latest .
 
+# Smoke-test the image: container stays up, /health, html/js/wasm content types.
+# `api` mapped to loopback: nginx resolves a static proxy_pass host at boot and exits if it can't.
+docker-smoke: docker-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docker rm -f anycommerce-smoke >/dev/null 2>&1 || true
+    trap 'docker rm -f anycommerce-smoke >/dev/null' EXIT
+    docker run -d -p 18080:80 --add-host api:127.0.0.1 --name anycommerce-smoke anycommerce-v3:latest >/dev/null
+    for i in $(seq 1 30); do curl -fs http://127.0.0.1:18080/health >/dev/null && break; sleep 1; done
+    docker ps -q --filter name=anycommerce-smoke | grep -q . || { docker logs anycommerce-smoke; echo "FAIL container exited"; exit 1; }
+    ct() { curl -fsI "http://127.0.0.1:18080$1" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type"{print $2}'; }
+    js=$(docker exec anycommerce-smoke sh -c 'ls /usr/share/nginx/html/assets/*.js | head -1 | xargs basename')
+    wasm=$(docker exec anycommerce-smoke sh -c 'ls /usr/share/nginx/html/assets/*.wasm | head -1 | xargs basename')
+    curl -fs http://127.0.0.1:18080/health >/dev/null && echo "PASS /health" || { docker logs anycommerce-smoke; echo "FAIL /health"; exit 1; }
+    ct / | grep -q text/html && echo "PASS / text/html" || { echo "FAIL / text/html"; exit 1; }
+    ct "/assets/$js" | grep -q javascript && echo "PASS $js javascript" || { echo "FAIL $js javascript"; exit 1; }
+    ct "/assets/$wasm" | grep -q application/wasm && echo "PASS $wasm application/wasm" || { echo "FAIL $wasm application/wasm"; exit 1; }
+
+# 🤓 CI entrypoints: .github/workflows/ci.yml runs exactly these; keep local == CI
+ci-rust: lint-rust test-wasm
+
+ci-frontend: test-frontend
+
+ci-docker: docker-smoke
+
 # Run Docker container
 docker-run: docker-build
     @echo "🐳 Running Docker container..."
