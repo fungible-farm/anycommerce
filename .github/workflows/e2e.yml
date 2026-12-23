@@ -10,7 +10,7 @@ on:
     inputs:
       backend_ref:
         description: commercerack-backend ref to test against
-        default: master
+        default: main
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 env:
-  BACKEND_REF: ${{ inputs.backend_ref || vars.BACKEND_REF || 'master' }}
+  BACKEND_REF: ${{ inputs.backend_ref || vars.BACKEND_REF || 'main' }}
   BACKEND_DIR: ${{ github.workspace }}/backend
   CRK_DATABASE_URL: postgres://postgres@127.0.0.1:5432/crk_e2e
   CARGO_TERM_COLOR: never
