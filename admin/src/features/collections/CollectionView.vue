@@ -5,13 +5,13 @@ import { api, body, type Schemas } from '@/api/client';
 import { allows } from '@/auth/session';
 import PagePanel from '@/components/PagePanel.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import ProductFinder from '@/components/ProductFinder.vue';
 import { useTask } from '@/lib/task';
 
 type Item = Schemas['CollectionProduct'];
 const props = defineProps<{ id: string }>();
 const router = useRouter();
 const { busy, error, run } = useTask();
-const search = useTask();
 const collection = ref<Schemas['StaffCollection']>();
 const form = ref({ title: '', handle: '', description: '', published: false });
 const items = ref<Item[]>([]);
@@ -57,15 +57,11 @@ const move = (at: number, by: number) => {
   list.splice(at + by, 0, ...list.splice(at, 1));
   items.value = list;
 };
-const text = ref('');
-const found = ref<Schemas['Product'][]>();
-const find = () => search.run(async () => void (found.value = (await body(api.GET('/admin/api/v1/products', { params: { query: { q: text.value, limit: 10 } } }))).items));
-const has = (id: string) => items.value.some((x) => x.id === id);
 const add = (p: Schemas['Product']) => (items.value = [...items.value, { id: p.id, handle: p.handle, title: p.title, status: p.status, thumbnail_url: p.media[0]?.thumbnail_url ?? null }]);
 </script>
 
 <template>
-  <PagePanel id="collection" :title="collection?.title ?? 'Collection'" :error="error ?? search.error.value">
+  <PagePanel id="collection" :title="collection?.title ?? 'Collection'" :error="error">
     <template #actions><UButton v-if="collection && !readonly" form="collection-form" type="submit" icon="i-lucide-save" :disabled="busy">Save</UButton></template>
     <p role="status" class="text-highlighted empty:hidden">{{ done }}</p>
     <div v-if="collection" class="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
@@ -85,18 +81,7 @@ const add = (p: Schemas['Product']) => (items.value = [...items.value, { id: p.i
           </li>
         </ol>
         <template v-if="!readonly" #footer>
-          <form class="flex gap-2" role="search" @submit.prevent="find">
-            <UInput v-model="text" type="search" icon="i-lucide-search" placeholder="Title or SKU" aria-label="Find products to add" class="grow" />
-            <UButton type="submit" color="neutral" variant="outline" :disabled="search.busy.value">Find</UButton>
-          </form>
-          <p v-if="found && !found.length" class="mt-3">No product matches.</p>
-          <ul class="mt-3 divide-y divide-default" aria-label="Found products">
-            <li v-for="p in found" :key="p.id" class="flex items-center justify-between gap-3 py-2">
-              <span>{{ p.title }}</span>
-              <span v-if="has(p.id)">Added</span>
-              <UButton v-else size="sm" color="neutral" variant="outline" icon="i-lucide-plus" :aria-label="`Add ${p.title}`" @click="add(p)">Add</UButton>
-            </li>
-          </ul>
+          <ProductFinder :added="items.map((x) => x.id)" @add="add" />
         </template>
       </UCard>
 

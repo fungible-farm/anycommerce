@@ -42,5 +42,20 @@ export type PriceChange = { type: 'percent'; basis_points: number } | { type: 'a
 /** Throws `{message}` when the result would be no price. */
 export const changePrice = (price_minor: number, change: PriceChange): number => core.changePrice(price_minor, change);
 
+// ---- shipping and tax
+
+export interface Estimate {
+  shipping: { rate_id: string; name: string; price_minor: number } | null;
+  taxes: { name: string; rate_bps: number; amount_minor: number }[];
+  total_minor: number;
+}
+/** Every way to deliver a basket, as checkout charges it; `shipping: null` = nothing ships there. */
+export const estimateDelivery = (
+  basket: { subtotal_minor: number; weight_g: number; country: string; province: string },
+  zones: Schemas['Zone'][],
+  rates: Schemas['Rate'][],
+  taxes: Schemas['TaxRate'][],
+): Estimate[] => core.estimateDelivery(basket, zones, rates, taxes);
+
 /** Message of what the wasm core throws: a plain object, not an `Error`. */
 export const problemOf = (e: unknown): string => (e as { message?: string } | null)?.message ?? String(e);

@@ -1,6 +1,6 @@
 # Admin rebuild plan: Vue on the Rust API
 
-Status: **all six phases approved by Sir on 2026-12-25**. Phases 0, 1 and 2 are in review. Merging and publishing stay with Sir.
+Status: **all six phases approved by Sir on 2026-12-25**. Phases 0, 1, 2 and 3 are in review. Merging and publishing stay with Sir.
 
 The admin looks sparse because the current desk uses 5 of the backend's 56 admin endpoints. The backend already covers products, stock, discounts, gift cards, shipping and tax, but nothing shows them. This plan builds a full merchant admin in Vue in six phases (0 to 5), adds 47 endpoints where the backend falls short, and uses the legacy admin as the specification, not as code to convert.
 
@@ -109,7 +109,9 @@ Each feature folder owns its routes, screens and tests. Filters and paging live 
 - for phase 2, also forward the product, collection, stock and location calls under `/admin/api/v1/`: `products`
   (with `bulk`, `facets`, and per product `duplicate`, `options`, `variants`, `media`), `variants`, `collections`,
   `inventory`, `locations`; and allow browser `PUT` uploads from the store's address in the media bucket's CORS rules,
-  with keys under `uploads/` expiring after a day.
+  with keys under `uploads/` expiring after a day;
+- for phase 3, also forward `PATCH /admin/api/v1/shop` and, under `/admin/api/v1/`: `staff`, `api-keys`, `domains`,
+  `email-templates`, `payment-providers`, `shipping_zones`, `shipping_rates`, `tax_rates`, `discount_codes`, `gift_cards`.
 
 ⚠️ A store that rebuilds its storefront from this version without also publishing `admin/dist` loses its orders desk.
 
@@ -202,7 +204,7 @@ These are estimates, not measurements. Hours are my working time, including CI r
 | 0 Shell and sign-in | Medium | 2–3 |
 | 1 Orders | Large | 3–4 |
 | 2 Products, collections, stock | Large | 3–4 |
-| 3 Settings and promotions | Medium | 2–3 |
+| 3 Settings and promotions | In review (draft PRs) | [25](https://github.com/fungible-farm/commercerack-backend/pull/25) | [13](https://github.com/fungible-farm/anycommerce/pull/13) | 4 of 4 |
 | 4 Customers | Small | 1–2 |
 | 5 Dashboard, reports, CSV | Large | 3–4 |
 | Total | | 14–20 |
@@ -246,6 +248,6 @@ Updated when each phase lands.
 | 0 Shell and sign-in | In review (draft PRs) | [22](https://github.com/fungible-farm/commercerack-backend/pull/22) | [10](https://github.com/fungible-farm/anycommerce/pull/10) | 4 of 4 |
 | 1 Orders | In review (draft PRs) | [23](https://github.com/fungible-farm/commercerack-backend/pull/23) | [11](https://github.com/fungible-farm/anycommerce/pull/11) | 5 of 5 (card refund against a stand-in for Stripe, not Stripe test mode) |
 | 2 Products, collections, stock | In review (draft PRs) | [24](https://github.com/fungible-farm/commercerack-backend/pull/24) | [12](https://github.com/fungible-farm/anycommerce/pull/12) | 5 of 5 (direct upload against a local folder, not a real R2 bucket) |
-| 3 Settings and promotions | Not started | | | 0 of 4 |
+| 3 Settings and promotions | In review (draft PRs) | [25](https://github.com/fungible-farm/commercerack-backend/pull/25) | [13](https://github.com/fungible-farm/anycommerce/pull/13) | 4 of 4 |
 | 4 Customers | Not started | | | 0 of 2 |
 | 5 Dashboard, reports, CSV | Not started | | | 0 of 4 |
