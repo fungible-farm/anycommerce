@@ -1,6 +1,6 @@
 # Admin rebuild plan: Vue on the Rust API
 
-Status: **all six phases approved by Sir on 2026-12-25**. Phases 0 to 5 are in review. Merging and publishing stay with Sir.
+Status: **all six phases approved by Sir on 2026-12-25**. Phases 0 and 1 are merged and live on lma0; phases 2 to 5 are in review. Merging and publishing stay with Sir.
 
 The admin looks sparse because the current desk uses 5 of the backend's 56 admin endpoints. The backend already covers products, stock, discounts, gift cards, shipping and tax, but nothing shows them. This plan builds a full merchant admin in Vue in six phases (0 to 5), adds 47 endpoints where the backend falls short, and uses the legacy admin as the specification, not as code to convert.
 
@@ -249,8 +249,8 @@ Updated when each phase lands.
 | Phase | Status | Backend PR | Frontend PR | Acceptance tests |
 |---|---|---|---|---|
 | Plan | Approved 2026-12-25 | | [10](https://github.com/fungible-farm/anycommerce/pull/10) | |
-| 0 Shell and sign-in | In review (draft PRs) | [22](https://github.com/fungible-farm/commercerack-backend/pull/22) | [10](https://github.com/fungible-farm/anycommerce/pull/10) | 4 of 4 |
-| 1 Orders | In review (draft PRs) | [23](https://github.com/fungible-farm/commercerack-backend/pull/23) | [11](https://github.com/fungible-farm/anycommerce/pull/11) | 5 of 5 (card refund against a stand-in for Stripe, not Stripe test mode) |
+| 0 Shell and sign-in | Merged and live on lma0, 2026-12-25 | [22](https://github.com/fungible-farm/commercerack-backend/pull/22) | [10](https://github.com/fungible-farm/anycommerce/pull/10) | 4 of 4 |
+| 1 Orders | Merged and live on lma0, 2026-12-25 | [23](https://github.com/fungible-farm/commercerack-backend/pull/23) | [11](https://github.com/fungible-farm/anycommerce/pull/11) | 5 of 5 (card refund against a stand-in for Stripe, not Stripe test mode) |
 | 2 Products, collections, stock | In review (draft PRs) | [24](https://github.com/fungible-farm/commercerack-backend/pull/24) | [12](https://github.com/fungible-farm/anycommerce/pull/12) | 5 of 5 (direct upload against a local folder, not a real R2 bucket) |
 | 3 Settings and promotions | In review (draft PRs) | [25](https://github.com/fungible-farm/commercerack-backend/pull/25) | [13](https://github.com/fungible-farm/anycommerce/pull/13) | 4 of 4 |
 | 4 Customers | In review (draft PRs) | [26](https://github.com/fungible-farm/commercerack-backend/pull/26) | [14](https://github.com/fungible-farm/anycommerce/pull/14) | 2 of 2 |
