@@ -20,8 +20,9 @@ const StripePayment = {
   emits: ['paid', 'later'],
   template: '<div data-testid="stripe" />',
 };
+const PayPalPayment = { name: 'PayPalPayment', props: ['orderId', 'cartId', 'currency'], emits: ['paid'], template: '<div />' };
 const render = () =>
-  mount(OrderView, { props: { cartId: 'c1' }, global: { stubs: { RouterLink: true, StripePayment } } });
+  mount(OrderView, { props: { cartId: 'c1' }, global: { stubs: { RouterLink: true, StripePayment, PayPalPayment } } });
 
 describe('OrderView: resume payment for a placed order', () => {
   beforeEach(() => {
@@ -54,7 +55,38 @@ describe('OrderView: resume payment for a placed order', () => {
     expect(useCheckoutStore().pendingOrder).toBeNull();
   });
 
-  it('without Stripe there is no pay button (payment is collected offline)', async () => {
+  it('PayPal alone → "Pay now" offers PayPal; "Pay later" puts the button back', async () => {
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', 'cid');
+    api.cartOrder.mockResolvedValue(order());
+    const w = render();
+    await flushPromises();
+    await w.get('[data-testid="pay-order"]').trigger('click');
+    await flushPromises();
+    expect(api.paymentIntent).not.toHaveBeenCalled();
+    expect(w.getComponent(PayPalPayment).props()).toEqual({ orderId: 'o1', cartId: 'c1', currency: 'USD' });
+    await w.get('.payment-options button.link').trigger('click');
+    await w.get('[data-testid="pay-order"]').trigger('click');
+    await flushPromises();
+    w.getComponent(PayPalPayment).vm.$emit('paid'); // PayPal may still be reviewing it
+    await flushPromises();
+    expect(w.get('[data-testid="payment-status"]').text()).toBe('Payment processing');
+    expect(w.find('[data-testid="pay-order"]').exists()).toBe(false);
+  });
+
+  it('a failing card form does not take PayPal away', async () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_123');
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', 'cid');
+    api.cartOrder.mockResolvedValue(order());
+    api.paymentIntent.mockRejectedValue(new Error('bad gateway'));
+    const w = render();
+    await flushPromises();
+    await w.get('[data-testid="pay-order"]').trigger('click');
+    await flushPromises();
+    expect(w.findComponent(PayPalPayment).exists()).toBe(true);
+    expect(w.findComponent(StripePayment).exists()).toBe(false);
+  });
+
+  it('without Stripe or PayPal there is no pay button (payment is collected offline)', async () => {
     api.cartOrder.mockResolvedValue(order());
     const w = render();
     await flushPromises();

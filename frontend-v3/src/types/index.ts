@@ -233,3 +233,15 @@ export interface CustomerProfile {
   registered: boolean;
   created_at: string;
 }
+
+export interface PaypalOrder {
+  paypal_order_id: string;
+  amount_minor: number;
+  currency: string;
+}
+
+export interface PaypalCapture {
+  status: 'succeeded' | 'processing' | 'declined';
+  /** PayPal's reason for a decline. */
+  code: string | null;
+}
