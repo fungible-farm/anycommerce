@@ -245,7 +245,7 @@ Updated when each phase lands.
 | Plan | Approved 2026-12-25 | | [10](https://github.com/fungible-farm/anycommerce/pull/10) | |
 | 0 Shell and sign-in | In review (draft PRs) | [22](https://github.com/fungible-farm/commercerack-backend/pull/22) | [10](https://github.com/fungible-farm/anycommerce/pull/10) | 4 of 4 |
 | 1 Orders | In review (draft PRs) | [23](https://github.com/fungible-farm/commercerack-backend/pull/23) | [11](https://github.com/fungible-farm/anycommerce/pull/11) | 5 of 5 (card refund against a stand-in for Stripe, not Stripe test mode) |
-| 2 Products, collections, stock | In review (draft PRs) | [24](https://github.com/fungible-farm/commercerack-backend/pull/24) | PRNUM | 5 of 5 (direct upload against a local folder, not a real R2 bucket) |
+| 2 Products, collections, stock | In review (draft PRs) | [24](https://github.com/fungible-farm/commercerack-backend/pull/24) | [12](https://github.com/fungible-farm/anycommerce/pull/12) | 5 of 5 (direct upload against a local folder, not a real R2 bucket) |
 | 3 Settings and promotions | Not started | | | 0 of 4 |
 | 4 Customers | Not started | | | 0 of 2 |
 | 5 Dashboard, reports, CSV | Not started | | | 0 of 4 |
