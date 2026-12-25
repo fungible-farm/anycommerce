@@ -143,3 +143,67 @@ fn order_actions_say_why_not_or_null() {
         Some("already fulfilled")
     );
 }
+
+#[wasm_bindgen_test]
+fn option_edits_keep_known_variants_and_refuse_what_the_server_refuses() {
+    let axes = |s: &str| json(s);
+    let grid = regrid_variants(
+        axes(r#"[{"name":"Size","values":["S","M"]}]"#),
+        json(r#"[["S"],["M"]]"#),
+        axes(r#"[{"name":"Size","values":["S","M"]},{"name":"Color","values":["Red","Blue"]}]"#),
+    )
+    .unwrap();
+    let grid = js_sys::Array::from(&grid);
+    assert_eq!(grid.length(), 4);
+    assert_eq!(get(&grid.get(0), "row").as_f64(), Some(0.0));
+    assert!(get(&grid.get(1), "row").is_null());
+
+    let e = regrid_variants(
+        json("[]"),
+        json("[]"),
+        json(r#"[{"name":"","values":["S"]}]"#),
+    );
+    assert_eq!(
+        get(&e.unwrap_err(), "message").as_string().as_deref(),
+        Some("an option needs a name")
+    );
+    let ten = r#"["1","2","3","4","5","6","7","8","9","10"]"#;
+    let big = |third: &str| {
+        regrid_variants(
+            json("[]"),
+            json("[[]]"), // a product without options has one variant
+            json(&format!(
+                r#"[{{"name":"A","values":{ten}}},{{"name":"B","values":{ten}}},{{"name":"C","values":{third}}}]"#
+            )),
+        )
+    };
+    assert_eq!(js_sys::Array::from(&big(r#"["x"]"#).unwrap()).length(), 100);
+    assert_eq!(
+        get(&big(r#"["x","y"]"#).unwrap_err(), "message")
+            .as_string()
+            .as_deref(),
+        Some("these options make 200 variants; at most 100")
+    );
+}
+
+#[wasm_bindgen_test]
+fn variants_and_prices_are_checked_by_the_server_rules() {
+    let size = r#"[{"name":"Size","values":["S","M"]}]"#;
+    let good = json(r#"[{"options":["S"],"sku":"a"},{"options":["M"],"sku":null}]"#);
+    assert_eq!(check_variants(json(size), good).unwrap(), None);
+    let twice = json(r#"[{"options":["S"],"sku":"a"},{"options":["M"],"sku":"a"}]"#);
+    assert_eq!(
+        check_variants(json(size), twice).unwrap().as_deref(),
+        Some("duplicate sku a")
+    );
+
+    let off = json(r#"{"type":"percent","basis_points":-1500}"#);
+    assert_eq!(change_price(2000.0, off).unwrap().as_f64(), Some(1700.0));
+    let below = json(r#"{"type":"amount","minor":-2001}"#);
+    assert_eq!(
+        get(&change_price(2000.0, below).unwrap_err(), "message")
+            .as_string()
+            .as_deref(),
+        Some("the price would be below zero")
+    );
+}
