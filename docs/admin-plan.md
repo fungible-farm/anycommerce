@@ -204,7 +204,7 @@ These are estimates, not measurements. Hours are my working time, including CI r
 | 0 Shell and sign-in | Medium | 2–3 |
 | 1 Orders | Large | 3–4 |
 | 2 Products, collections, stock | Large | 3–4 |
-| 3 Settings and promotions | Medium | 2–3 |
+| 3 Settings and promotions | In review (draft PRs) | [25](https://github.com/fungible-farm/commercerack-backend/pull/25) | [13](https://github.com/fungible-farm/anycommerce/pull/13) | 4 of 4 |
 | 4 Customers | Small | 1–2 |
 | 5 Dashboard, reports, CSV | Large | 3–4 |
 | Total | | 14–20 |
@@ -248,6 +248,6 @@ Updated when each phase lands.
 | 0 Shell and sign-in | In review (draft PRs) | [22](https://github.com/fungible-farm/commercerack-backend/pull/22) | [10](https://github.com/fungible-farm/anycommerce/pull/10) | 4 of 4 |
 | 1 Orders | In review (draft PRs) | [23](https://github.com/fungible-farm/commercerack-backend/pull/23) | [11](https://github.com/fungible-farm/anycommerce/pull/11) | 5 of 5 (card refund against a stand-in for Stripe, not Stripe test mode) |
 | 2 Products, collections, stock | In review (draft PRs) | [24](https://github.com/fungible-farm/commercerack-backend/pull/24) | [12](https://github.com/fungible-farm/anycommerce/pull/12) | 5 of 5 (direct upload against a local folder, not a real R2 bucket) |
-| 3 Settings and promotions | Not started | | | 0 of 4 |
+| 3 Settings and promotions | In review (draft PRs) | [25](https://github.com/fungible-farm/commercerack-backend/pull/25) | [13](https://github.com/fungible-farm/anycommerce/pull/13) | 4 of 4 |
 | 4 Customers | Not started | | | 0 of 2 |
 | 5 Dashboard, reports, CSV | Not started | | | 0 of 4 |
