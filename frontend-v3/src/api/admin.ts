@@ -9,8 +9,17 @@ export class AdminClient extends ApiClient {
     return !!sessionStorage.getItem(TOKEN);
   }
 
-  async login(shop: string, email: string, password: string): Promise<void> {
-    const { token } = await this.request<{ token: string }>('POST', '/auth/login', { shop, email, password });
+  login(shop: string, email: string, password: string): Promise<void> {
+    return this.open('/auth/login', { shop, email, password });
+  }
+
+  /** Exchange an Entra access token; the role comes from Entra (403 without one). */
+  loginEntra(shop: string, access_token: string): Promise<void> {
+    return this.open('/auth/entra', { shop, access_token });
+  }
+
+  private async open(path: string, credentials: object): Promise<void> {
+    const { token } = await this.request<{ token: string }>('POST', path, credentials);
     sessionStorage.setItem(TOKEN, token); // this tab only
   }
 

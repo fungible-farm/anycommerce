@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '@/api';
 import { admin } from '@/api/admin';
+import { staffSso } from '@/auth/staff';
 import { formatMoney } from '@/lib/core';
 import type { Address, Order } from '@/types';
 
 const PAGE = 25;
+const route = useRoute();
+const router = useRouter();
+// with Microsoft sign-in the shop is fixed by the build, so there is nothing to type
+const shop = import.meta.env.VITE_SHOP_HANDLE || '';
+// on the shop's own machine (`just store-desk`) the owner's password stays usable as the way in when SSO is down
+const sso = shop && location.hostname !== '127.0.0.1' ? staffSso() : null;
 const signedIn = ref(admin.signedIn());
-const login = reactive({ shop: import.meta.env.VITE_SHOP_HANDLE || '', email: '', password: '' });
+const login = reactive({ shop, email: '', password: '' });
 const orders = ref<Order[]>([]);
 const more = ref(false);
 const busy = ref(false);
@@ -47,6 +55,25 @@ const signIn = () =>
     signedIn.value = true;
   }).then(() => (signedIn.value ? load() : undefined));
 
+const toMicrosoft = () => run(() => sso!.start());
+
+/** Back from Microsoft: `?code&state`, or `?error` when it refused. */
+async function fromMicrosoft() {
+  await run(async () => {
+    try {
+      await admin.loginEntra(shop, await sso!.finish());
+      signedIn.value = true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) throw new Error('Your Microsoft account has no role in this shop.');
+      if (e instanceof ApiError && e.status === 401) throw new Error('The shop did not accept the Microsoft sign-in.');
+      throw e;
+    } finally {
+      await router.replace({ name: 'admin' }); // the code is spent: keep it out of the history
+    }
+  });
+  if (signedIn.value) await load();
+}
+
 const signOut = () =>
   run(() => admin.logout()).finally(() => {
     signedIn.value = false;
@@ -68,7 +95,8 @@ const toShip = (o: Order) => o.status === 'open' && o.fulfillment_status !== 'fu
 const paid = (o: Order) => o.financial_status === 'paid';
 
 onMounted(() => {
-  if (signedIn.value) void load();
+  if (sso && route.query.state) void fromMicrosoft();
+  else if (signedIn.value) void load();
 });
 </script>
 
@@ -77,7 +105,8 @@ onMounted(() => {
     <h1>Orders desk</h1>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <form v-if="!signedIn" class="login" @submit.prevent="signIn">
+    <p v-if="!signedIn && sso"><button type="button" :disabled="busy" data-testid="admin-sso" @click="toMicrosoft">Sign in with Microsoft</button></p>
+    <form v-else-if="!signedIn" class="login" @submit.prevent="signIn">
       <div class="field"><label for="a-shop">Shop</label><input id="a-shop" v-model="login.shop" required autocomplete="organization" /></div>
       <div class="field"><label for="a-email">Email</label><input id="a-email" v-model="login.email" type="email" required autocomplete="username" /></div>
       <div class="field"><label for="a-password">Password</label><input id="a-password" v-model="login.password" type="password" required autocomplete="current-password" /></div>

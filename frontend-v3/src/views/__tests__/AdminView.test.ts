@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+const route = vi.hoisted(() => ({ query: {} as Record<string, string> }));
+const replace = vi.hoisted(() => vi.fn());
+vi.mock('vue-router', async (orig) => ({ ...(await orig<typeof import('vue-router')>()), useRoute: () => route, useRouter: () => ({ replace }) }));
+const sso = vi.hoisted(() => ({ on: null as null | { start: () => Promise<void>; finish: () => Promise<string> } }));
+vi.mock('@/auth/staff', async (orig) => ({ ...(await orig<typeof import('@/auth/staff')>()), staffSso: () => sso.on }));
+
 import AdminView from '@/views/AdminView.vue';
 
 const aud = (amount_minor: number) => ({ amount_minor, currency: 'AUD' });
@@ -21,6 +27,10 @@ const call = (n: number) => {
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   sessionStorage.clear();
+  vi.unstubAllEnvs();
+  route.query = {};
+  replace.mockClear();
+  sso.on = null;
   answers.length = 0;
   fetchMock.mockClear();
   vi.stubGlobal('fetch', fetchMock);
@@ -71,5 +81,50 @@ describe('orders desk', () => {
     expect(again.get('[role="alert"]').text()).toContain('session ended');
     expect(again.find('#a-password').exists()).toBe(true);
     expect(sessionStorage.getItem('staff-token')).toBeNull();
+  });
+});
+
+describe('orders desk with Microsoft sign-in', () => {
+  const back = async (finish: () => Promise<string>) => {
+    vi.stubEnv('VITE_SHOP_HANDLE', 'lma0');
+    sso.on = { start: vi.fn(async () => {}), finish };
+    route.query = { code: 'c', state: 's' };
+    const w = mount(AdminView);
+    await flushPromises();
+    return w;
+  };
+
+  it('offers Microsoft instead of a password', async () => {
+    vi.stubEnv('VITE_SHOP_HANDLE', 'lma0');
+    sso.on = { start: vi.fn(async () => {}), finish: vi.fn() };
+    const w = mount(AdminView);
+    expect(w.find('#a-password').exists()).toBe(false);
+    await w.get('[data-testid="admin-sso"]').trigger('click');
+    expect(sso.on.start).toHaveBeenCalledOnce();
+  });
+
+  it('exchanges the Entra token on the way back and clears the address', async () => {
+    answers.push([200, { token: 'T' }], [200, [order()]]);
+    const w = await back(async () => 'entra-token');
+    expect(call(0)).toMatchObject({ url: '/admin/api/v1/auth/entra', body: '{"shop":"lma0","access_token":"entra-token"}' });
+    expect(call(1).auth).toBe('Bearer T');
+    expect(replace).toHaveBeenCalledWith({ name: 'admin' });
+    expect(w.findAll('[data-testid="admin-order"]')).toHaveLength(1);
+  });
+
+  it.each([
+    [403, 'no role'],
+    [401, 'did not accept'],
+  ])('says why the shop refused (%i)', async (status, message) => {
+    answers.push([status, null]);
+    const w = await back(async () => 'entra-token');
+    expect(w.get('[role="alert"]').text()).toContain(message);
+    expect(w.find('[data-testid="admin-sso"]').exists()).toBe(true);
+  });
+
+  it('shows what Microsoft said when it refused', async () => {
+    const w = await back(async () => Promise.reject(new Error('access_denied')));
+    expect(w.get('[role="alert"]').text()).toContain('access_denied');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
