@@ -277,3 +277,29 @@ demo-down DATA="drop":
 [group('demo')]
 demo-native: build-wasm e2e-backend
     cd frontend-v3 && npm run build && echo "storefront http://localhost:4173 · API docs http://localhost:8080/docs · order emails .e2e/mail/*.eml" && npx vite preview --host 127.0.0.1 --port 4173
+
+# ---- Fire TV Vega spike (docs/vega-spike.md) ----
+
+# single-file storefront for the Vega WebView (file:///pkg/assets/storefront/index.html)
+[group('vega')]
+vega-web: build-wasm
+    cd frontend-v3 && ([ -d node_modules ] || npm ci) && npx vite build --mode vega
+    @! grep -qE '(src|href)="\./assets/' frontend-v3/dist-vega/index.html || { echo "dist-vega/index.html still references ./assets"; exit 1; }
+    mkdir -p vega/assets/storefront && cp frontend-v3/dist-vega/index.html frontend-v3/dist-vega/vite.svg vega/assets/storefront/
+
+# probe + single-file storefront from file:// in desktop Chrome (stand-in, not the Vega engine)
+[group('vega')]
+vega-check: vega-web
+    cd frontend-v3 && node scripts/vega-file-check.mjs ../vega/assets/probe.html ../vega/assets/storefront/index.html
+
+# build the Vega host app (needs the Vega SDK: `vega --version`, and vega/package.json from the template)
+[group('vega')]
+vega-build: vega-web
+    @command -v vega >/dev/null || { echo "Vega SDK not installed (see docs/vega-spike.md)"; exit 1; }
+    @[ -f vega/package.json ] || { echo "vega/ has no generated app yet (see docs/vega-spike.md)"; exit 1; }
+    cd vega && npm install && npm run build:app
+
+# run on the Vega Virtual Device (aarch64 build on Apple Silicon)
+[group('vega')]
+vega-run: vega-build
+    vega run-app "$(ls vega/build/aarch64-release/*.vpkg | head -1)" com.fungiblefarm.anycommerce.vega.main -d VirtualDevice

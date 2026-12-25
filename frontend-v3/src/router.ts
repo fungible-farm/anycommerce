@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router';
 
 export const routes = [
   { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
@@ -13,4 +13,7 @@ export const routes = [
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
 ];
 
-export const router = createRouter({ history: createWebHistory(), routes });
+// VITE_ROUTER=hash: file:// hosts (Fire TV Vega WebView loading file:///pkg/assets) have no server to
+// rewrite deep links, so routes live in the fragment.
+const history = import.meta.env.VITE_ROUTER === 'hash' ? createWebHashHistory() : createWebHistory();
+export const router = createRouter({ history, routes });

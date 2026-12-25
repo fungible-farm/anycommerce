@@ -1,0 +1,7 @@
+# Merge into the generated vega/manifest.toml once the vegaWebview template exists.
+# The template should already declare the WebView services; keep these if it does not.
+[[wants.service]]
+id = "com.amazon.webview.renderer_service"
+
+# IAP: add the entries that @amazon-devices/keplerscript-appstore-iap-lib (~2.13.0) documents
+# for manifest.toml. Not copied here because the ids were not verified (no SDK installed yet).

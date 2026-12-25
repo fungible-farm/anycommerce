@@ -1,11 +1,18 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import wasm from 'vite-plugin-wasm'
+import { viteSingleFile } from 'vite-plugin-singlefile'
 import { resolve } from 'path'
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [vue(), wasm()],
+// `vite build --mode vega`: one self-contained dist-vega/index.html for the Fire TV Vega WebView
+// (file:///pkg/assets). Chromium refuses module scripts, CSS and fetch() from file://, so
+// vite-plugin-singlefile inlines JS and CSS, and the wasm core rides along as a data: URL
+// (assetsInlineLimit is raised by the plugin; vite-plugin-wasm instantiates data: URLs).
+export default defineConfig(({ mode }) => ({
+  base: mode === 'vega' ? './' : '/',
+  build: mode === 'vega' ? { outDir: 'dist-vega' } : {},
+  plugins: [vue(), wasm(), ...(mode === 'vega' ? [viteSingleFile({ removeViteModuleLoader: true })] : [])],
   resolve: {
     alias: {
       '@': resolve(__dirname, './src'),
@@ -21,4 +28,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))
