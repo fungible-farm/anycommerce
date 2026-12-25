@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { allows, session, signOut } from '@/auth/session';
 import { menu } from './menu';
 
+const route = useRoute();
 const router = useRouter();
-const items = computed(() => menu.filter((m) => allows(m.role)));
+const items = computed(() => menu.filter((m) => allows(m.role)).map((m) => ({ ...m, active: route.path.startsWith(router.resolve(m.to).path) })));
 const groups = computed(() => [{ id: 'go', label: 'Go to', items: items.value }]);
 const leave = () => signOut().finally(() => router.push({ name: 'sign-in' }));
 </script>

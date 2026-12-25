@@ -5,7 +5,7 @@ import { session } from '@/auth/session';
 
 <template>
   <UApp>
-    <AppShell v-if="session.me && !$route.meta.public"><RouterView /></AppShell>
+    <AppShell v-if="session.me && !$route.meta.public && !$route.meta.bare"><RouterView /></AppShell>
     <RouterView v-else />
   </UApp>
 </template>
