@@ -388,6 +388,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/v1/exports/{dataset}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next part of a CSV file. 🚩 Customers and orders hold personal data, so the start of every export is in
+         *     the audit log.
+         */
+        post: operations["export_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/v1/gift_cards": {
         parameters: {
             query?: never;
@@ -456,6 +476,60 @@ export interface paths {
         post?: never;
         /** Back to the deployment default issuer (owner). */
         delete: operations["delete_identity_provider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The 50 newest imports. */
+        get: operations["list_imports"];
+        put?: never;
+        /** Check a file. Nothing changes until it is run; unconfirmed files are dropped after a day. */
+        post: operations["check_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_import"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/imports/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an import and apply its next 100 rows or products. Call it until `status` is `done`; the
+         *     worker goes on when nobody does. Rows with a problem are skipped.
+         */
+        post: operations["run_import"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -911,6 +985,71 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["add_variant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/reports/discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["discount_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/reports/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["product_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/reports/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders by the day they were placed, in the shop's time zone, with what was refunded on them since. */
+        get: operations["sales_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/reports/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stock_report"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1889,6 +2028,11 @@ export interface components {
             /** @description `false` for guest customers created at checkout; `true` with a password or a linked SSO login. */
             registered: boolean;
         };
+        /**
+         * @description What a file holds.
+         * @enum {string}
+         */
+        Dataset: "products" | "stock" | "customers" | "orders";
         DiscountCode: {
             active: boolean;
             code: string;
@@ -1947,6 +2091,35 @@ export interface components {
             /** Format: int64 */
             value: number;
         };
+        DiscountReport: {
+            currency: string;
+            /**
+             * Format: int64
+             * @description Discounts on all orders, as in the sales report.
+             */
+            discount_minor: number;
+            /** Format: date */
+            from: string;
+            /** @description Codes that were used and still exist, most used first. */
+            rows: components["schemas"]["DiscountSales"][];
+            /** Format: date */
+            to: string;
+        };
+        DiscountSales: {
+            code: string;
+            /**
+             * Format: int64
+             * @description Taken off by the code.
+             */
+            discount_minor: number;
+            /** Format: int64 */
+            orders: number;
+            /**
+             * Format: int64
+             * @description Totals of the orders that used it.
+             */
+            total_minor: number;
+        };
         Domain: {
             /** Format: date-time */
             created_at: string;
@@ -1985,6 +2158,16 @@ export interface components {
             access_token: string;
             /** @description Shop handle. */
             shop: string;
+        };
+        /** @description Part of a file. Join the `csv` of all pages in order. */
+        ExportPage: {
+            /** @description The first page starts with the header. */
+            csv: string;
+            /**
+             * Format: uuid
+             * @description Pass as `after` for the next page; `null` at the end.
+             */
+            next?: string | null;
         };
         /** @enum {string} */
         FinancialStatus: "pending" | "authorized" | "partially_paid" | "paid" | "partially_refunded" | "refunded" | "voided";
@@ -2041,6 +2224,50 @@ export interface components {
             audiences: string[];
             /** @description OIDC issuer; must be the default (`CRK_OIDC_ISSUER`) or listed in `CRK_OIDC_ISSUERS`. */
             issuer: string;
+        };
+        Import: {
+            /** @description Who uploaded it. */
+            author: string;
+            /** Format: int32 */
+            changed: number;
+            /** Format: date-time */
+            created_at: string;
+            dataset: components["schemas"]["Dataset"];
+            /** Format: int64 */
+            error_count: number;
+            /**
+             * Format: int32
+             * @description Could not be saved; their lines are in `errors`.
+             */
+            failed: number;
+            file_name: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Columns that mean nothing for this kind of file. */
+            ignored_columns: string[];
+            /**
+             * Format: int32
+             * @description Rows in the file.
+             */
+            rows: number;
+            /** @description `checked`: waits for a confirmation, nothing has changed. `running`, then `done`. */
+            status: string;
+            /**
+             * Format: int32
+             * @description Already as in the file.
+             */
+            unchanged: number;
+            /**
+             * Format: int32
+             * @description What it applies: rows, or whole products, without those that have a problem.
+             */
+            units: number;
+        };
+        ImportPage: components["schemas"]["Import"] & {
+            /** @description By line, the first 500. */
+            errors: components["schemas"]["RowError"][];
         };
         InventoryView: {
             /** @description Latest 50 ledger entries, newest first. */
@@ -2171,6 +2398,15 @@ export interface components {
         NewDomain: {
             /** @description Host name only, e.g. `shop.example.com`. */
             domain: string;
+        };
+        NewImport: {
+            /**
+             * @description The file as text, up to 4 MB and 20,000 rows. Columns as in an export, in any order; a column that is
+             *     left out keeps its values.
+             */
+            csv: string;
+            dataset: components["schemas"]["Dataset"];
+            file_name: string;
         };
         NewLocation: {
             name: string;
@@ -2447,6 +2683,44 @@ export interface components {
             title?: string | null;
             vendor?: string | null;
         };
+        ProductReport: {
+            currency: string;
+            /** Format: date */
+            from: string;
+            /**
+             * Format: int64
+             * @description Of all products, also those beyond `rows`. `sales_minor` equals the subtotal of the sales report.
+             */
+            quantity: number;
+            /** @description Best sellers by money first, up to 1000. */
+            rows: components["schemas"]["ProductSales"][];
+            /** Format: int64 */
+            sales_minor: number;
+            /** Format: date */
+            to: string;
+        };
+        /** @description One variant as it was sold. Prices before order discounts, shipping and tax. */
+        ProductSales: {
+            /** Format: int64 */
+            orders: number;
+            /**
+             * Format: uuid
+             * @description `null` once the product is deleted.
+             */
+            product_id?: string | null;
+            /** Format: int64 */
+            quantity: number;
+            /**
+             * Format: int64
+             * @description Units that came back with a refund.
+             */
+            returned: number;
+            /** Format: int64 */
+            sales_minor: number;
+            sku?: string | null;
+            title: string;
+            variant_title: string;
+        };
         /** @enum {string} */
         ProductStatus: "draft" | "active" | "archived";
         ProfilePatch: {
@@ -2572,6 +2846,67 @@ export interface components {
          * @enum {string}
          */
         Role: "staff" | "admin" | "owner";
+        /** @description A problem with one row. Never repeats the cell: files hold personal data, and problems are kept. */
+        RowError: {
+            /** @description Empty when the problem is the whole row. */
+            column: string;
+            /**
+             * Format: int32
+             * @description Line in the file; the header is line 1.
+             */
+            line: number;
+            message: string;
+        };
+        Sales: {
+            /** Format: int64 */
+            discount_minor: number;
+            /**
+             * Format: int64
+             * @description Units sold.
+             */
+            items: number;
+            /**
+             * Format: int64
+             * @description Total less refunds.
+             */
+            net_minor: number;
+            /** Format: int64 */
+            orders: number;
+            /** Format: int64 */
+            refunded_minor: number;
+            /** Format: int64 */
+            shipping_minor: number;
+            /** Format: int64 */
+            subtotal_minor: number;
+            /** Format: int64 */
+            tax_minor: number;
+            /**
+             * Format: int64
+             * @description Subtotal, shipping and tax, less discounts.
+             */
+            total_minor: number;
+        };
+        SalesReport: {
+            currency: string;
+            /** Format: date */
+            from: string;
+            /** @description The same number of days before `from`. */
+            previous: components["schemas"]["Sales"];
+            /** @description Every period of the range, also those without orders. */
+            rows: components["schemas"]["SalesRow"][];
+            timezone: string;
+            /** Format: date */
+            to: string;
+            total: components["schemas"]["Sales"];
+            waiting: components["schemas"]["Waiting"];
+        };
+        SalesRow: components["schemas"]["Sales"] & {
+            /**
+             * Format: date
+             * @description First day of the period.
+             */
+            start: string;
+        };
         SavedAddress: components["schemas"]["Address"] & {
             /** Format: uuid */
             id: string;
@@ -2696,6 +3031,46 @@ export interface components {
              * @description Pass as `after` for the next page; `null` at the end.
              */
             next?: string | null;
+        };
+        StockReport: {
+            currency: string;
+            /** Format: int32 */
+            days: number;
+            /** @description Tracked variants of products that are not archived, the first to run out first, up to 1000. */
+            rows: components["schemas"]["StockReportRow"][];
+            /**
+             * Format: int64
+             * @description Of all of them, also those beyond `rows`.
+             */
+            units: number;
+            /** Format: int64 */
+            value_minor: number;
+        };
+        StockReportRow: {
+            /** Format: int64 */
+            available: number;
+            /**
+             * Format: int64
+             * @description At the pace of the past `days`; `null` when nothing was sold.
+             */
+            days_left?: number | null;
+            /** Format: uuid */
+            product_id: string;
+            product_title: string;
+            sku?: string | null;
+            /**
+             * Format: int64
+             * @description Units sold in the past `days`.
+             */
+            sold: number;
+            /**
+             * Format: int64
+             * @description At today's price.
+             */
+            value_minor: number;
+            /** Format: uuid */
+            variant_id: string;
+            variant_title: string;
         };
         StockRow: {
             allow_backorder: boolean;
@@ -2849,6 +3224,34 @@ export interface components {
             track_inventory?: boolean | null;
             /** Format: int32 */
             weight_g?: number | null;
+        };
+        /** @description Work that waits for staff, now. */
+        Waiting: {
+            /**
+             * Format: int64
+             * @description Tracked variants of active products with nothing left to sell.
+             */
+            out_of_stock: number;
+            /**
+             * Format: int64
+             * @description Open orders: some items shipped.
+             */
+            partly_shipped: number;
+            /**
+             * Format: int64
+             * @description Open orders: card payment authorized, not captured.
+             */
+            to_capture: number;
+            /**
+             * Format: int64
+             * @description Open orders: paid, nothing shipped.
+             */
+            to_ship: number;
+            /**
+             * Format: int64
+             * @description Open orders: payment pending.
+             */
+            unpaid: number;
         };
         Zone: {
             /** @description ISO 3166-1 alpha-2 codes, e.g. `["US", "CA"]`. */
@@ -4034,6 +4437,42 @@ export interface operations {
             };
         };
     };
+    export_page: {
+        parameters: {
+            query?: {
+                /** @description `next` of the previous page. */
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                dataset: components["schemas"]["Dataset"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPage"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_gift_cards: {
         parameters: {
             query?: never;
@@ -4253,6 +4692,121 @@ export interface operations {
                 content?: never;
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_imports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"][];
+                };
+            };
+        };
+    };
+    check_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewImport"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPage"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the file cannot be read */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    run_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPage"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5275,6 +5829,132 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Product"];
                 };
+            };
+        };
+    };
+    discount_report: {
+        parameters: {
+            query?: {
+                /** @description First day. */
+                from?: string | null;
+                /** @description Without `from`: this many days up to `to`, default 30. */
+                days?: number | null;
+                /** @description Last day; by default today in the shop's time zone. */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountReport"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    product_report: {
+        parameters: {
+            query?: {
+                /** @description First day. */
+                from?: string | null;
+                /** @description Without `from`: this many days up to `to`, default 30. */
+                days?: number | null;
+                /** @description Last day; by default today in the shop's time zone. */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductReport"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sales_report: {
+        parameters: {
+            query?: {
+                /** @description First day. */
+                from?: string | null;
+                /** @description Without `from`: this many days up to `to`, default 30. */
+                days?: number | null;
+                /** @description Last day; by default today in the shop's time zone. */
+                to?: string | null;
+                /** @description One row per `day` (default), `week` or `month`. */
+                by?: null | ("day" | "week" | "month");
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReport"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_report: {
+        parameters: {
+            query?: {
+                /** @description Sales of this many past days tell how long the stock lasts: 1 to 365, default 30. */
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReport"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

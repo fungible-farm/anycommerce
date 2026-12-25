@@ -95,6 +95,9 @@ async function call<T>(path: string, body?: unknown, method = 'POST'): Promise<T
 /** The storefront API, as a shopper's browser calls it. Throws on anything but success. */
 export const storefront = <T>(method: string, path: string, body?: unknown) => call<T>(path, body, method);
 
+/** From wherever the page is to the order list. */
+export const openOrders = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Orders' }).click();
+
 /** A guest order, as the storefront places it. */
 export async function placeOrder(email = 'shopper@example.com', quantity = 1): Promise<{ id: string; number: number }> {
   const product = await call<{ variants: { id: string }[] }>(`/products/${shop.products[0].handle}`, undefined, 'GET');

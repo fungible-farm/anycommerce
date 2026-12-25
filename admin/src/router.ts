@@ -20,8 +20,9 @@ export function createAdminRouter(history: RouterHistory) {
     history,
     routes: [
       // Entra returns to /admin?code&state (the registered address)
-      { path: '/', redirect: (to) => (to.query.state ? { name: 'sign-in', query: to.query } : { name: 'orders' }) },
+      { path: '/', redirect: (to) => (to.query.state ? { name: 'sign-in', query: to.query } : { name: 'home' }) },
       { path: '/sign-in', name: 'sign-in', meta: { title: 'Sign in', public: true }, component: () => import('@/auth/SignInView.vue') },
+      { path: '/home', name: 'home', meta: { title: 'Home' }, component: () => import('@/features/reports/HomeView.vue') },
       { path: '/orders', name: 'orders', meta: { title: 'Orders' }, component: () => import('@/features/orders/OrdersView.vue') },
       { path: '/orders/:id', name: 'order', props: true, meta: { title: 'Order' }, component: () => import('@/features/orders/OrderView.vue') },
       { path: '/print/:paper(invoice|packing-slip)', name: 'print', props: true, meta: { title: 'Print', bare: true }, component: () => import('@/features/orders/PrintView.vue') },
@@ -41,6 +42,13 @@ export function createAdminRouter(history: RouterHistory) {
       { path: '/discounts/:id', name: 'discount', props: true, meta: { title: 'Discount' }, component: () => import('@/features/promotions/DiscountView.vue') },
       { path: '/gift-cards', name: 'gift-cards', meta: { title: 'Gift cards' }, component: () => import('@/features/promotions/GiftCardsView.vue') },
       { path: '/gift-cards/:id', name: 'gift-card', props: true, meta: { title: 'Gift card' }, component: () => import('@/features/promotions/GiftCardView.vue') },
+      { path: '/reports', name: 'reports', redirect: { name: 'sales-report' } },
+      { path: '/reports/sales', name: 'sales-report', meta: { title: 'Sales report' }, component: () => import('@/features/reports/SalesView.vue') },
+      { path: '/reports/products', name: 'product-report', meta: { title: 'Product report' }, component: () => import('@/features/reports/ProductSalesView.vue') },
+      { path: '/reports/stock', name: 'stock-report', meta: { title: 'Stock report' }, component: () => import('@/features/reports/StockReportView.vue') },
+      { path: '/reports/discounts', name: 'discount-report', meta: { title: 'Discount report' }, component: () => import('@/features/reports/DiscountReportView.vue') },
+      { path: '/files', name: 'files', meta: { title: 'Import and export' }, component: () => import('@/features/files/FilesView.vue') },
+      { path: '/files/:id', name: 'import', props: true, meta: { title: 'Import' }, component: () => import('@/features/files/ImportView.vue') },
       { path: '/settings', name: 'settings', meta: { title: 'Settings', role: 'admin' }, component: () => import('@/features/settings/ShopView.vue') },
       { path: '/settings/shipping', name: 'shipping', meta: { title: 'Shipping', role: 'admin' }, component: () => import('@/features/settings/ShippingView.vue') },
       { path: '/settings/taxes', name: 'taxes', meta: { title: 'Taxes', role: 'admin' }, component: () => import('@/features/settings/TaxesView.vue') },
@@ -57,7 +65,7 @@ export function createAdminRouter(history: RouterHistory) {
       session.notice ??= message(e); // an ended session has said so already
       return false;
     });
-    if (!signedIn) return { name: 'sign-in', query: to.path === '/orders' ? {} : { next: to.fullPath } };
+    if (!signedIn) return { name: 'sign-in', query: to.path === '/home' ? {} : { next: to.fullPath } };
     if (to.meta.role && !allows(to.meta.role)) return { name: 'not-found', params: { rest: to.path.slice(1).split('/') }, replace: true };
     return true;
   });

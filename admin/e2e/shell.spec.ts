@@ -1,7 +1,7 @@
 // Phase 0 acceptance (docs/admin-plan.md): sign-in, roles, the orders desk and the audit log.
-import { accessible, direct, expect, placeOrder, shop, test } from './fixtures';
+import { accessible, direct, expect, openOrders, placeOrder, shop, test } from './fixtures';
 
-test('Microsoft sign-in lands on orders; an account with no role is refused', async ({ page, signIn }) => {
+test('Microsoft sign-in lands on the dashboard; an account with no role is refused', async ({ page, signIn }) => {
   await placeOrder();
   await signIn({ email: 'stranger@corp.test' });
   await expect(page.getByRole('alert')).toContainText('has no role in this shop');
@@ -9,8 +9,8 @@ test('Microsoft sign-in lands on orders; an account with no role is refused', as
   await accessible(page);
 
   await signIn({ email: 'alice@corp.test', role: 'Commerce.Admin' });
-  await expect(page).toHaveURL(/\/admin\/orders$/);
-  await expect(page.getByRole('link', { name: /^#\d+$/ }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/home$/);
+  await expect(page.getByTestId('sales-chart')).toBeVisible();
   await expect(page.getByTestId('me-name')).toHaveText('alice@corp.test');
   await expect(page.getByTestId('shop-name')).toHaveText(shop.shop.name);
   await accessible(page);
@@ -37,6 +37,7 @@ test('staff do not see admin actions, and the API refuses them if called directl
 test('marking an order shipped appears in the audit log with the person’s name', async ({ page, signIn }) => {
   const o = await placeOrder();
   await signIn({ email: 'alice@corp.test', role: 'Commerce.Admin' });
+  await openOrders(page);
   await page.getByRole('link', { name: `#${o.number}` }).click();
   await expect(page.getByTestId('order-status')).toContainText('unfulfilled');
   const items = page.getByRole('region', { name: 'Items' });
@@ -76,7 +77,7 @@ test('on the shop’s own machine the owner password works, on a phone-sized scr
   await expect(page.getByRole('alert')).toContainText('Wrong shop, email or password');
   await page.getByLabel('Password').fill(shop.owner.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible();
+  await expect(page.getByTestId('sales-chart')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await accessible(page);
 });
