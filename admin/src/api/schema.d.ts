@@ -11,10 +11,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The shop's API keys, without their secrets. */
+        get: operations["list_api_keys"];
         put?: never;
         post: operations["create_api_key"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/api-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop a key from working, from its next request on. This cannot be undone. */
+        delete: operations["revoke_api_key"];
         options?: never;
         head?: never;
         patch?: never;
@@ -223,6 +241,96 @@ export interface paths {
         put: operations["update_discount"];
         post?: never;
         delete: operations["delete_discount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Addresses the shop answers on. */
+        get: operations["list_domains"];
+        put?: never;
+        /** Answer on another domain (owner). Its DNS and certificate are set up where the store is hosted. */
+        post: operations["add_domain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/domains/{domain}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop answering on a domain (owner). The primary domain stays. */
+        delete: operations["delete_domain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/email-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The emails customers get, in the wording in use. */
+        get: operations["list_email_templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/email-templates/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Use the shop's own wording from the next email on. `{{ order.number }}` and the other variables of the
+         *     order are filled in; a mistake in them is refused here.
+         */
+        put: operations["put_email_template"];
+        post?: never;
+        /** Back to the built-in wording. */
+        delete: operations["delete_email_template"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/email-templates/{name}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show an email with this wording and an invented order. Nothing is saved or sent. */
+        post: operations["preview_email_template"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -539,6 +647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/v1/payment-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How customers can pay. Keys are set on the server, never here. */
+        get: operations["payment_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/v1/products": {
         parameters: {
             query?: never;
@@ -816,6 +941,41 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the shop's details; fields left out stay. The currency is fixed: prices and orders use it. */
+        patch: operations["update_shop"];
+        trace?: never;
+    };
+    "/admin/api/v1/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone who has access to the admin. Accounts and roles are managed in Microsoft Entra. */
+        get: operations["list_staff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/staff/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Sign a person out everywhere. They can sign in again unless their access was removed in Entra. */
+        delete: operations["end_staff_sessions"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1439,6 +1599,23 @@ export interface components {
             /** @description Order id, or what the person wrote. */
             reference?: string | null;
         };
+        /** @description An admin API key without its secret. */
+        ApiKey: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            name: string;
+            /**
+             * Format: date-time
+             * @description Set when the key was revoked; it no longer works.
+             */
+            revoked_at?: string | null;
+            /** @description `admin` or `staff`. */
+            role: string;
+        };
         ApiKeyCreated: {
             /** Format: uuid */
             id: string;
@@ -1691,6 +1868,32 @@ export interface components {
             /** Format: int64 */
             value: number;
         };
+        Domain: {
+            /** Format: date-time */
+            created_at: string;
+            domain: string;
+            /** @description The shop's first domain; it stays. */
+            is_primary: boolean;
+        };
+        EmailPreview: {
+            /** @description A full HTML document. Show it in a sandboxed frame. */
+            html: string;
+            subject: string;
+            text: string;
+        };
+        EmailTemplate: {
+            /** @description The shop's own wording; otherwise the built-in one. */
+            custom: boolean;
+            /** @description Plain text; the order's lines and totals are added below it. */
+            message: string;
+            /** @description `order_confirmation`, `payment_received` or `shipped`. */
+            name: string;
+            subject: string;
+        };
+        EmailWording: {
+            message: string;
+            subject: string;
+        };
         EntraLink: {
             /** @description Microsoft Entra ID v2 access token for this API, of the person signed in with this session. */
             access_token: string;
@@ -1877,6 +2080,10 @@ export interface components {
         NewApiKey: {
             name: string;
             role: components["schemas"]["Role"];
+        };
+        NewDomain: {
+            /** @description Host name only, e.g. `shop.example.com`. */
+            domain: string;
         };
         NewLocation: {
             name: string;
@@ -2166,6 +2373,19 @@ export interface components {
          * @enum {string}
          */
         Provider: "stripe" | "paypal";
+        /** @description How a payment provider is set up on this server. */
+        ProviderStatus: {
+            /** @description Staff capture the money after the order; otherwise it is taken at checkout. */
+            capture_later: boolean;
+            /** @description Keys are set, so customers can pay with it. */
+            enabled: boolean;
+            /** @description Real money; otherwise test mode. */
+            live: boolean;
+            /** @description `stripe` or `paypal`. */
+            provider: string;
+            /** @description The provider's confirmations are accepted. Without them paid orders stay unpaid. */
+            webhook: boolean;
+        };
         PublicShop: {
             currency: string;
             handle: string;
@@ -2314,11 +2534,22 @@ export interface components {
             quantity: number;
         };
         ShopInfo: {
+            /** @description Customers' answers to emails go here; `null` = to the sender address. */
+            contact_email?: string | null;
             currency: string;
             handle: string;
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description IANA time zone of the shop, e.g. `Australia/Sydney`. */
+            timezone: string;
+        };
+        ShopPatch: {
+            /** @description Empty = none. */
+            contact_email?: string | null;
+            name?: string | null;
+            /** @description IANA name, e.g. `Australia/Sydney`. */
+            timezone?: string | null;
         };
         StaffCollection: components["schemas"]["Collection"] & {
             /** Format: int64 */
@@ -2329,6 +2560,24 @@ export interface components {
             password: string;
             /** @description Shop handle. */
             shop: string;
+        };
+        StaffMember: {
+            /** @description Sign-in name. */
+            email: string;
+            /** @description Signs in with Microsoft Entra, which also decides the role. */
+            entra: boolean;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_sign_in?: string | null;
+            /** @description Can sign in with a password. */
+            password: boolean;
+            role: components["schemas"]["Role"];
+            /**
+             * Format: int64
+             * @description Places this person is signed in now.
+             */
+            sessions: number;
         };
         /** @description An order as staff see it. */
         StaffOrder: components["schemas"]["Order"] & {
@@ -2523,6 +2772,31 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_api_keys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKey"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     create_api_key: {
         parameters: {
             query?: never;
@@ -2545,6 +2819,37 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revoke_api_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3100,6 +3405,253 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_domains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDomain"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_email_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_email_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailWording"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_email_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    preview_email_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailWording"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreview"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3859,6 +4411,31 @@ export interface operations {
             };
         };
     };
+    payment_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderStatus"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_products: {
         parameters: {
             query?: {
@@ -4568,6 +5145,97 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShopInfo"];
                 };
+            };
+        };
+    };
+    update_shop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopInfo"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    end_staff_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

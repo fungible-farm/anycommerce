@@ -1,6 +1,6 @@
 # Admin rebuild plan: Vue on the Rust API
 
-Status: **all six phases approved by Sir on 2026-12-25**. Phases 0, 1 and 2 are in review. Merging and publishing stay with Sir.
+Status: **all six phases approved by Sir on 2026-12-25**. Phases 0, 1, 2 and 3 are in review. Merging and publishing stay with Sir.
 
 The admin looks sparse because the current desk uses 5 of the backend's 56 admin endpoints. The backend already covers products, stock, discounts, gift cards, shipping and tax, but nothing shows them. This plan builds a full merchant admin in Vue in six phases (0 to 5), adds 47 endpoints where the backend falls short, and uses the legacy admin as the specification, not as code to convert.
 
@@ -109,7 +109,9 @@ Each feature folder owns its routes, screens and tests. Filters and paging live 
 - for phase 2, also forward the product, collection, stock and location calls under `/admin/api/v1/`: `products`
   (with `bulk`, `facets`, and per product `duplicate`, `options`, `variants`, `media`), `variants`, `collections`,
   `inventory`, `locations`; and allow browser `PUT` uploads from the store's address in the media bucket's CORS rules,
-  with keys under `uploads/` expiring after a day.
+  with keys under `uploads/` expiring after a day;
+- for phase 3, also forward `PATCH /admin/api/v1/shop` and, under `/admin/api/v1/`: `staff`, `api-keys`, `domains`,
+  `email-templates`, `payment-providers`, `shipping_zones`, `shipping_rates`, `tax_rates`, `discount_codes`, `gift_cards`.
 
 ⚠️ A store that rebuilds its storefront from this version without also publishing `admin/dist` loses its orders desk.
 

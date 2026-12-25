@@ -13,6 +13,14 @@ const NAMED: Record<string, string> = {
   'PATCH /orders/{id}': 'Changed an order',
   'POST /orders/{id}/transactions': 'Recorded a payment on an order',
   'PUT /variants/{id}/inventory': 'Set stock',
+  'PATCH /shop': 'Changed the shop details',
+  'POST /api-keys': 'Created an API key',
+  'DELETE /api-keys/{id}': 'Revoked an API key',
+  'DELETE /staff/{id}/sessions': 'Signed someone out everywhere',
+  'PUT /email-templates/{name}': 'Reworded an email',
+  'DELETE /email-templates/{name}': 'Went back to the built-in email',
+  'POST /gift_cards': 'Issued a gift card',
+  'POST /gift_cards/{id}/adjustments': 'Changed the balance of a gift card',
   'POST /auth/logout': 'Signed out',
 };
 const VERB: Record<string, string> = { POST: 'Added to', PUT: 'Set', PATCH: 'Changed', DELETE: 'Deleted from' };

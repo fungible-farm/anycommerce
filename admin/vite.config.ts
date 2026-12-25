@@ -26,6 +26,8 @@ export default defineConfig({
         colors: { primary: 'indigo', neutral: 'slate' },
         // the stock hover fades the button until its label is below WCAG AA contrast
         button: { compoundVariants: [{ color: 'primary', variant: 'solid', class: 'hover:bg-indigo-700 active:bg-indigo-700 dark:hover:bg-indigo-300 dark:active:bg-indigo-300' }] },
+        // so does the stock placeholder color
+        selectMenu: { slots: { placeholder: 'text-muted' } },
       },
       icon: { clientBundle: { scan: { globInclude: ['src/**/*.{vue,ts}'] } } },
     }),

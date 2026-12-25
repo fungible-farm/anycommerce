@@ -217,3 +217,22 @@ pub fn change_price(price_minor: f64, change: JsValue) -> JsResult {
     ok(commercerack_rules::price::change(price, from_js(change)?)
         .map_err(|m| DomainError::new("invalid_price", m)))
 }
+
+/// Every way to deliver a basket, with tax and total, as checkout charges it. Takes the basket
+/// (`{subtotal_minor, weight_g, country, province}`) and the shop's zones, rates and tax rates.
+#[wasm_bindgen(js_name = estimateDelivery)]
+pub fn estimate_delivery(
+    basket: JsValue,
+    zones: JsValue,
+    rates: JsValue,
+    taxes: JsValue,
+) -> JsResult {
+    use commercerack_rules::quote::{estimate, Rate, TaxRate, Zone};
+    ok(estimate(
+        &from_js(basket)?,
+        &from_js::<Vec<Zone<String>>>(zones)?,
+        &from_js::<Vec<Rate<String>>>(rates)?,
+        &from_js::<Vec<TaxRate>>(taxes)?,
+    )
+    .map_err(|m| DomainError::new("invalid_basket", m)))
+}

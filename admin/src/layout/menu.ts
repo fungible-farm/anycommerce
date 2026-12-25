@@ -6,5 +6,8 @@ export const menu: { label: string; icon: string; to: { name: string }; role: Ro
   { label: 'Products', icon: 'i-lucide-tag', to: { name: 'products' }, role: 'staff' },
   { label: 'Collections', icon: 'i-lucide-layers', to: { name: 'collections' }, role: 'staff' },
   { label: 'Stock', icon: 'i-lucide-warehouse', to: { name: 'stock' }, role: 'staff' },
+  { label: 'Discounts', icon: 'i-lucide-badge-percent', to: { name: 'discounts' }, role: 'staff' },
+  { label: 'Gift cards', icon: 'i-lucide-gift', to: { name: 'gift-cards' }, role: 'staff' },
+  { label: 'Settings', icon: 'i-lucide-settings', to: { name: 'settings' }, role: 'admin' },
   { label: 'Audit log', icon: 'i-lucide-history', to: { name: 'audit-log' }, role: 'admin' },
 ];

@@ -122,7 +122,7 @@ dependencies = [
 [[package]]
 name = "commercerack-rules"
 version = "0.1.0"
-source = "git+https://github.com/fungible-farm/commercerack-backend?rev=cf77ed1114f32a5cc30b40f03970e77dec6d1738#cf77ed1114f32a5cc30b40f03970e77dec6d1738"
+source = "git+https://github.com/fungible-farm/commercerack-backend?rev=49eec3299a77009eb0f9637b1b39696984c842a9#49eec3299a77009eb0f9637b1b39696984c842a9"
 dependencies = [
  "serde",
  "serde_json",

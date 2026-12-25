@@ -207,3 +207,26 @@ fn variants_and_prices_are_checked_by_the_server_rules() {
         Some("the price would be below zero")
     );
 }
+
+#[wasm_bindgen_test]
+fn delivery_is_estimated_with_the_server_rules() {
+    let zones = || json(r#"[{"id":"z","countries":["AU"],"provinces":[]}]"#);
+    let rates = || {
+        json(
+            r#"[{"id":"r","zone_id":"z","name":"Post","kind":"flat","min_value":0,"max_value":null,"price_minor":1000,"free_over_minor":5000}]"#,
+        )
+    };
+    let taxes = || {
+        json(
+            r#"[{"country":"AU","province":null,"rate_bps":1000,"name":"GST","shipping_taxable":true}]"#,
+        )
+    };
+    let total = |basket: &str| {
+        let ways = estimate_delivery(json(basket), zones(), rates(), taxes()).unwrap();
+        get(&Array::from(&ways).get(0), "total_minor").as_f64()
+    };
+    let au = r#"{"subtotal_minor":4000,"weight_g":0,"country":"AU","province":""}"#;
+    assert_eq!(total(au), Some(5500.0)); // 40 + 10 post + 5 tax
+    assert_eq!(total(&au.replace("4000", "5000")), Some(5500.0)); // free post
+    assert_eq!(total(&au.replace("AU", "NZ")), Some(4000.0)); // nothing ships there, no tax
+}
