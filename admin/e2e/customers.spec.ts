@@ -51,6 +51,7 @@ test('a customer is found by part of a name, and their page lists their orders',
   await addresses.getByLabel('Postal code').fill('77058');
   await addresses.getByLabel('Country').click();
   await page.getByRole('option', { name: 'United States of America', exact: true }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0); // it closes with an animation
   await accessible(page);
   await addresses.getByRole('button', { name: 'Save address' }).click();
   await expect(addresses).toContainText('Default');
