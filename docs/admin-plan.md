@@ -254,4 +254,4 @@ Updated when each phase lands.
 | 2 Products, collections, stock | In review (draft PRs) | [24](https://github.com/fungible-farm/commercerack-backend/pull/24) | [12](https://github.com/fungible-farm/anycommerce/pull/12) | 5 of 5 (direct upload against a local folder, not a real R2 bucket) |
 | 3 Settings and promotions | In review (draft PRs) | [25](https://github.com/fungible-farm/commercerack-backend/pull/25) | [13](https://github.com/fungible-farm/anycommerce/pull/13) | 4 of 4 |
 | 4 Customers | In review (draft PRs) | [26](https://github.com/fungible-farm/commercerack-backend/pull/26) | [14](https://github.com/fungible-farm/anycommerce/pull/14) | 2 of 2 |
-| 5 Dashboard, reports, CSV | In review (draft PRs) | [27](https://github.com/fungible-farm/commercerack-backend/pull/27) | FRONTPR | 4 of 4 |
+| 5 Dashboard, reports, CSV | In review (draft PRs) | [27](https://github.com/fungible-farm/commercerack-backend/pull/27) | [15](https://github.com/fungible-farm/anycommerce/pull/15) | 4 of 4 |
