@@ -1,6 +1,6 @@
 # Admin rebuild plan: Vue on the Rust API
 
-Status: **all six phases approved by Sir on 2026-12-25**. Phase 0 is in review, phase 1 is built. Merging and publishing stay with Sir.
+Status: **all six phases approved by Sir on 2026-12-25**. Phases 0 and 1 are in review. Merging and publishing stay with Sir.
 
 The admin looks sparse because the current desk uses 5 of the backend's 56 admin endpoints. The backend already covers products, stock, discounts, gift cards, shipping and tax, but nothing shows them. This plan builds a full merchant admin in Vue in six phases (0 to 5), adds 47 endpoints where the backend falls short, and uses the legacy admin as the specification, not as code to convert.
 
@@ -240,7 +240,7 @@ Updated when each phase lands.
 |---|---|---|---|---|
 | Plan | Approved 2026-12-25 | | [10](https://github.com/fungible-farm/anycommerce/pull/10) | |
 | 0 Shell and sign-in | In review (draft PRs) | [22](https://github.com/fungible-farm/commercerack-backend/pull/22) | [10](https://github.com/fungible-farm/anycommerce/pull/10) | 4 of 4 |
-| 1 Orders | Built and tested locally, PRs to follow | | | 5 of 5 (card refund against a stand-in for Stripe, not Stripe test mode) |
+| 1 Orders | In review (draft PRs) | [23](https://github.com/fungible-farm/commercerack-backend/pull/23) | [11](https://github.com/fungible-farm/anycommerce/pull/11) | 5 of 5 (card refund against a stand-in for Stripe, not Stripe test mode) |
 | 2 Products, collections, stock | Not started | | | 0 of 5 |
 | 3 Settings and promotions | Not started | | | 0 of 4 |
 | 4 Customers | Not started | | | 0 of 2 |
