@@ -22,6 +22,10 @@ interface ImportMetaEnv {
   /** Zitadel project id (requested as audience; = backend CRK_OIDC_AUDIENCES). */
   readonly VITE_OIDC_PROJECT_ID?: string;
   readonly VITE_STRIPE_PUBLISHABLE_KEY?: string;
+  /** PayPal REST app client id (public); empty = no PayPal button. */
+  readonly VITE_PAYPAL_CLIENT_ID?: string;
+  /** "live", else the sandbox. Must match the backend's PAYPAL_ENV. */
+  readonly VITE_PAYPAL_ENV?: string;
   /** "true": the shop has no shipping rates and ships everything free. Otherwise no quote = no shipping. */
   readonly VITE_SHOP_SHIPS_FREE?: string;
 }

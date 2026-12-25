@@ -2,9 +2,9 @@
 import { computed, ref, watch } from 'vue';
 import { api, ApiError } from '@/api';
 import { formatMoney, orderAmountDue, subtractMoney } from '@/lib/core';
-import { stripeKey, useCheckoutStore } from '@/stores/checkout';
+import { paypalClientId, paysOnline, stripeKey, useCheckoutStore } from '@/stores/checkout';
 import type { Order } from '@/types';
-import StripePayment from '@/components/Checkout/StripePayment.vue';
+import PaymentOptions from '@/components/Checkout/PaymentOptions.vue';
 import NotFoundView from './NotFoundView.vue';
 
 // Guest order confirmation: the cart id is the capability (GET /carts/{id}/order).
@@ -14,6 +14,8 @@ const order = ref<Order | null>(null);
 const notFound = ref(false);
 const error = ref<string | null>(null);
 const clientSecret = ref<string | null>(null);
+/** The shopper asked to pay: the ways to do so are shown. */
+const choosing = ref(false);
 const paying = ref(false);
 const paidHere = ref(false);
 
@@ -31,8 +33,8 @@ watch(() => props.cartId, load, { immediate: true });
 
 /** What the order still owes (Rust core: open + pending/partially_paid with something left; authorized awaits capture). */
 const due = computed(() => (order.value ? orderAmountDue(order.value) : null));
-/** Resume payment: Stripe configured and something is still due. */
-const canPay = computed(() => !!stripeKey() && !!due.value && !paidHere.value);
+/** Resume payment: Stripe or PayPal configured and something is still due. */
+const canPay = computed(() => paysOnline() && !!due.value && !paidHere.value);
 const returnUrl = computed(() => location.href);
 
 async function pay() {
@@ -40,17 +42,24 @@ async function pay() {
   paying.value = true;
   error.value = null;
   try {
-    clientSecret.value = (await api.paymentIntent(order.value.id, props.cartId)).client_secret;
+    if (stripeKey()) clientSecret.value = (await api.paymentIntent(order.value.id, props.cartId)).client_secret;
+    choosing.value = true;
   } catch (e) {
+    choosing.value = !!paypalClientId(); // the card form failed; PayPal doesn't depend on it
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
     paying.value = false;
   }
 }
 
+function payLater() {
+  choosing.value = false;
+  clientSecret.value = null;
+}
+
 async function onPaid() {
   paidHere.value = true;
-  clientSecret.value = null;
+  payLater();
   checkout.markOrderSettled(props.cartId);
   await load(props.cartId);
 }
@@ -69,8 +78,8 @@ const paymentLabel = (o: Order) =>
       {{ (paidHere || checkout.state.payment === 'paid') && due ? 'Payment processing' : paymentLabel(order) }}
     </p>
     <div v-if="canPay" class="pay">
-      <StripePayment v-if="clientSecret" :client-secret="clientSecret" :return-url="returnUrl"
-        @paid="onPaid" @later="clientSecret = null" />
+      <PaymentOptions v-if="choosing" :order-id="order.id" :cart-id="cartId" :currency="order.total.currency"
+        :client-secret="clientSecret" :return-url="returnUrl" @paid="onPaid" @later="payLater" />
       <button v-else type="button" data-testid="pay-order" :disabled="paying" @click="pay">
         {{ order.paid.amount_minor && due ? `Pay ${formatMoney(due)} now` : 'Pay now' }}
       </button>

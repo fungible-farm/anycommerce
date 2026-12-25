@@ -10,6 +10,8 @@ import type {
   Order,
   Page,
   PaymentIntent,
+  PaypalCapture,
+  PaypalOrder,
   Product,
   ProductQuery,
   ShippingRate,
@@ -169,6 +171,17 @@ export class ApiClient {
    *  so pass the cart id whenever it is known. */
   paymentIntent(orderId: string, cartId?: string): Promise<PaymentIntent> {
     return this.request('POST', '/payments/intents', cartId ? { order_id: orderId, cart_id: cartId } : { order_id: orderId });
+  }
+
+  /** PayPal order for an order; its id goes to PayPal's JS SDK. Same payer rules as `paymentIntent`. */
+  paypalOrder(orderId: string, cartId?: string): Promise<PaypalOrder> {
+    return this.request('POST', '/payments/paypal/orders', { order_id: orderId, cart_id: cartId });
+  }
+
+  /** Take the money for a PayPal order the shopper approved. */
+  paypalCapture(paypalOrderId: string, orderId: string, cartId?: string): Promise<PaypalCapture> {
+    const id = encodeURIComponent(paypalOrderId);
+    return this.request('POST', `/payments/paypal/orders/${id}/capture`, { order_id: orderId, cart_id: cartId });
   }
 }
 

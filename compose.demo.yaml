@@ -49,10 +49,14 @@ services:
       CRK_CORS_ORIGINS: http://localhost:${DEMO_PORT:-8000}
       # client IP for rate limits: 1 trusted hop (the storefront nginx, which overwrites X-Forwarded-For)
       CRK_TRUSTED_PROXY_HOPS: "1"
-      # payments: mounted only when STRIPE_SECRET_KEY is non-empty (commercerack-payments)
+      # payments: mounted only when Stripe or PayPal credentials are set (commercerack-payments)
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID:-}
+      PAYPAL_ENV: ${PAYPAL_ENV:-sandbox}
       RUST_LOG: ${RUST_LOG:-info}
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
     depends_on:
@@ -89,6 +93,8 @@ services:
       args:
         VITE_SHOP_DOMAIN: localhost
         VITE_STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+        VITE_PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+        VITE_PAYPAL_ENV: ${PAYPAL_ENV:-sandbox}
         VITE_OIDC_ISSUER: ${OIDC_ISSUER:-}
         VITE_OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
         VITE_OIDC_PROJECT_ID: ${OIDC_PROJECT_ID:-}
