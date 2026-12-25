@@ -155,6 +155,7 @@ const totals = computed(() => {
             <address v-else class="not-italic">
               <template v-if="order.shipping_address"><div v-for="(l, i) in addressLines(order.shipping_address)" :key="i">{{ l }}</div></template>
               <a class="break-all underline" :href="`mailto:${order.email}`">{{ order.email }}</a>
+              <RouterLink v-if="order.customer_id" :to="{ name: 'customer', params: { id: order.customer_id } }" class="mt-2 block text-highlighted underline">Orders and notes of this customer</RouterLink>
             </address>
             <template v-if="order.status !== 'cancelled'" #footer>
               <div class="flex flex-wrap gap-2">

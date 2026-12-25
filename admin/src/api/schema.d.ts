@@ -190,7 +190,8 @@ export interface paths {
         };
         get: operations["list_customers"];
         put?: never;
-        post?: never;
+        /** Add a customer without a login. Later guest orders with this email become theirs. */
+        post: operations["create_customer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -207,6 +208,57 @@ export interface paths {
         get: operations["get_customer"];
         put?: never;
         post?: never;
+        /** Erase their personal data. Orders keep their amounts, lines, country and region. This cannot be undone. */
+        delete: operations["erase_customer"];
+        options?: never;
+        head?: never;
+        patch: operations["update_customer"];
+        trace?: never;
+    };
+    "/admin/api/v1/customers/{id}/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_customer_address"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/customers/{id}/addresses/{address_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** `is_default: true` makes it the default; `false` leaves the default as it is. */
+        put: operations["update_customer_address"];
+        post?: never;
+        delete: operations["delete_customer_address"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/customers/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a note for staff. The customer never sees it. */
+        post: operations["add_customer_note"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1797,6 +1849,33 @@ export interface components {
             id: string;
             stripe_intent_id: string;
         };
+        CustomerNote: {
+            /** @description Name at the time of writing. */
+            author: string;
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description Everything the customer page shows; their orders come from `GET /orders?customer_id=`. */
+        CustomerPage: components["schemas"]["StaffCustomer"] & {
+            addresses: components["schemas"]["SavedAddress"][];
+            notes: components["schemas"]["CustomerNote"][];
+        };
+        /** @description Fields staff may change; absent = unchanged. */
+        CustomerPatch: {
+            /** @description Only with their consent. */
+            accepts_marketing?: boolean | null;
+            /** @description Not for customers with a login: they sign in with it. Placed orders keep their own email. */
+            email?: string | null;
+            first_name?: string | null;
+            last_name?: string | null;
+            /** @description Empty = none. */
+            phone?: string | null;
+            /** @description Replaces all tags: up to 20, 1 to 40 characters each, stored in lower case. */
+            tags?: string[] | null;
+        };
         CustomerProfile: {
             accepts_marketing: boolean;
             /** Format: date-time */
@@ -2080,6 +2159,14 @@ export interface components {
         NewApiKey: {
             name: string;
             role: components["schemas"]["Role"];
+        };
+        NewCustomer: {
+            /** @description Only with their consent. */
+            accepts_marketing?: boolean;
+            email: string;
+            first_name?: string;
+            last_name?: string;
+            phone?: string | null;
         };
         NewDomain: {
             /** @description Host name only, e.g. `shop.example.com`. */
@@ -2554,6 +2641,22 @@ export interface components {
         StaffCollection: components["schemas"]["Collection"] & {
             /** Format: int64 */
             product_count: number;
+        };
+        /** @description A customer as staff see them. */
+        StaffCustomer: components["schemas"]["CustomerProfile"] & {
+            /** Format: date-time */
+            last_order_at?: string | null;
+            /**
+             * Format: int64
+             * @description Orders placed, without cancelled ones.
+             */
+            orders: number;
+            /**
+             * Format: int64
+             * @description Paid minus refunded, in the shop's currency.
+             */
+            spent_minor: number;
+            tags: string[];
         };
         StaffLogin: {
             email: string;
@@ -3227,9 +3330,17 @@ export interface operations {
     list_customers: {
         parameters: {
             query?: {
+                /** @description 1 to 250, default 50. */
                 limit?: number | null;
+                /** @description Keyset cursor: last seen customer id (newest first). */
                 before?: string | null;
+                /** @description Whole email address. */
                 email?: string | null;
+                /** @description Part of a name, email or phone number. */
+                q?: string | null;
+                tag?: string | null;
+                /** @description Agreed to marketing emails, or not. */
+                accepts_marketing?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -3242,8 +3353,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomerProfile"][];
+                    "application/json": components["schemas"]["StaffCustomer"][];
                 };
+            };
+        };
+    };
+    create_customer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCustomer"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPage"];
+                };
+            };
+            /** @description the email is in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3263,8 +3410,236 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomerProfile"];
+                    "application/json": components["schemas"]["CustomerPage"];
                 };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    erase_customer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description an order is still open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_customer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the email is in use, or they sign in with it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_customer_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAddress"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_customer_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                address_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAddress"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_customer_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                address_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_customer_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewNote"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
