@@ -132,6 +132,15 @@ docker-smoke: docker-build
     ct() { curl -fsI "http://127.0.0.1:18080$1" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type"{print $2}'; }
     js=$(docker exec anycommerce-smoke sh -c 'ls /usr/share/nginx/html/assets/*.js | head -1 | xargs basename')
     wasm=$(docker exec anycommerce-smoke sh -c 'ls /usr/share/nginx/html/assets/*.wasm | head -1 | xargs basename')
+    # the admin image of the demo: /admin/ serves the app, also on deep links; storefront image has none of it
+    docker build -q -t anycommerce-admin:smoke --target admin . >/dev/null
+    docker rm -f anycommerce-admin-smoke >/dev/null 2>&1 || true
+    trap 'docker rm -f anycommerce-smoke anycommerce-admin-smoke >/dev/null' EXIT
+    docker run -d -p 18081:80 --add-host api:127.0.0.1 --name anycommerce-admin-smoke anycommerce-admin:smoke >/dev/null
+    for i in $(seq 1 30); do curl -fs http://127.0.0.1:18081/admin/ >/dev/null && break; sleep 1; done
+    for p in /admin/ /admin/orders/x; do
+      curl -fs "http://127.0.0.1:18081$p" | grep -q '/admin/assets/' && echo "PASS admin $p" || { docker logs anycommerce-admin-smoke; echo "FAIL admin $p"; exit 1; }
+    done
     curl -fs http://127.0.0.1:18080/health >/dev/null && echo "PASS /health" || { docker logs anycommerce-smoke; echo "FAIL /health"; exit 1; }
     ct / | grep -q text/html && echo "PASS / text/html" || { echo "FAIL / text/html"; exit 1; }
     ct "/assets/$js" | grep -q javascript && echo "PASS $js javascript" || { echo "FAIL $js javascript"; exit 1; }
@@ -294,7 +303,8 @@ demo:
     port="${DEMO_PORT:-8000}"
     echo ""
     echo "  storefront   http://localhost:$port"
-    echo "  API docs     http://localhost:${API_PORT:-8080}/docs   (admin: shop e2e · owner@e2e.test · password in .env.demo)"
+    echo "  admin        http://localhost:${ADMIN_PORT:-8001}/admin/   (shop e2e · owner@e2e.test · password in .env.demo)"
+    echo "  API docs     http://localhost:${API_PORT:-8080}/docs"
     echo "  mailpit      http://localhost:${MAILPIT_PORT:-8025}"
     echo "  script       docs/demo.md · stop: just demo-down"
 
