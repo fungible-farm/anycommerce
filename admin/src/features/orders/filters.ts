@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import type { LocationQuery } from 'vue-router';
 import type { paths } from '@/api/schema';
+import { pick } from '@/lib/query';
 
 type Query = NonNullable<paths['/admin/api/v1/orders']['get']['parameters']['query']>;
 
@@ -17,15 +18,7 @@ export const PRESETS: { name: string; filters: Filters }[] = [
   { name: 'Cancelled', filters: { status: 'cancelled' } },
 ];
 
-/** Known, non-empty filters of an address. */
-export function read(query: LocationQuery): Filters {
-  const f: Filters = {};
-  for (const k of KEYS) {
-    const v = query[k];
-    if (typeof v === 'string' && v.trim()) f[k] = v.trim();
-  }
-  return f;
-}
+export const read = (query: LocationQuery): Filters => pick(query, KEYS);
 
 export const same = (a: Filters, b: Filters) => KEYS.every((k) => (a[k] ?? '') === (b[k] ?? ''));
 

@@ -25,3 +25,22 @@ export function checkAddress(a: Schemas['Address']): { address?: Schemas['Addres
     return { problems: Object.fromEntries(details.map((d) => [d.field, d.message])) };
   }
 }
+
+// ---- products
+
+export interface Axis {
+  name: string;
+  values: string[];
+}
+/** The grid after an option edit; `row` = index of the old row a variant continues. Throws `{message}`. */
+export const regridVariants = (before: Axis[], rows: string[][], after: Axis[]): { options: string[]; row: number | null }[] =>
+  core.regridVariants(before, rows, after);
+/** Why the server would refuse these variants, or `undefined`. */
+export const checkVariants = (options: Axis[], rows: { options: string[]; sku: string | null }[]): string | undefined => core.checkVariants(options, rows);
+
+export type PriceChange = { type: 'percent'; basis_points: number } | { type: 'amount' | 'set'; minor: number };
+/** Throws `{message}` when the result would be no price. */
+export const changePrice = (price_minor: number, change: PriceChange): number => core.changePrice(price_minor, change);
+
+/** Message of what the wasm core throws: a plain object, not an `Error`. */
+export const problemOf = (e: unknown): string => (e as { message?: string } | null)?.message ?? String(e);
