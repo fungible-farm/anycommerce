@@ -173,6 +173,8 @@ export class ApiClient {
 }
 
 export const api = new ApiClient({
+  // VITE_API_BASE: absolute storefront API URL for hosts with no same-origin proxy (Vega file:// build).
+  baseUrl: import.meta.env.VITE_API_BASE || undefined,
   shopDomain: import.meta.env.VITE_SHOP_DOMAIN || 'localhost',
   token: getAccessToken,
 });

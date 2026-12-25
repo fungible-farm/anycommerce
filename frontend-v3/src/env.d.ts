@@ -9,4 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_STRIPE_PUBLISHABLE_KEY?: string;
   /** "true": the shop has no shipping rates and ships everything free. Otherwise no quote = no shipping. */
   readonly VITE_SHOP_SHIPS_FREE?: string;
+  /** "hash": hash-mode router (file:// hosts such as the Fire TV Vega WebView). Default: history mode. */
+  readonly VITE_ROUTER?: string;
+  /** Absolute storefront API base (e.g. https://shop.example/storefront/api/v1). Default: same-origin /storefront/api/v1. */
+  readonly VITE_API_BASE?: string;
 }

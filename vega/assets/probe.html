@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega WebView probe</title>
+<style>
+  body { font: 20px/1.4 system-ui, sans-serif; background: #111; color: #eee; margin: 32px; }
+  pre { white-space: pre-wrap; font-size: 16px; }
+  button { font-size: 22px; padding: 12px 20px; margin: 8px 8px 8px 0; }
+</style>
+</head>
+<body>
+<h1>Vega WebView probe</h1>
+<div>
+  <button id="b-products">IAP getProducts</button>
+  <button id="b-purchase">IAP purchase</button>
+</div>
+<pre id="out">running…</pre>
+<pre id="iap"></pre>
+<script>
+// Capability probe for the Vega (Chromium) WebView. Results go to the page and,
+// when hosted in React Native for Vega, to the native side via ReactNativeWebView.postMessage.
+(function () {
+  // Smallest valid module exporting add(i32,i32)->i32.
+  var ADD_WASM = new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,7,1,3,97,100,100,0,0,10,9,1,7,0,32,0,32,1,106,11]);
+  // Module using a v128 SIMD instruction (i32x4.splat + extract_lane) -> validates only with SIMD.
+  var SIMD_WASM = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,10,11,1,9,0,65,7,253,17,253,27,0,11]);
+  // Module importing a shared memory -> validates only with threads.
+  var THREADS_WASM = new Uint8Array([0,97,115,109,1,0,0,0,2,9,1,1,109,1,109,2,3,1,1]);
+
+  function safe(fn) { try { return fn(); } catch (e) { return 'error: ' + (e && e.message || e); } }
+  function post(obj) {
+    var s = JSON.stringify(obj);
+    if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) window.ReactNativeWebView.postMessage(s);
+    return s;
+  }
+
+  async function run() {
+    var r = { type: 'probe', href: location.href, origin: location.origin, ts: new Date().toISOString() };
+    r.userAgent = navigator.userAgent;
+    var m = /Chrom(?:e|ium)\/([\d.]+)/.exec(navigator.userAgent); r.chromium = m ? m[1] : null;
+    r.uaBrands = safe(function () { return navigator.userAgentData ? navigator.userAgentData.brands : null; });
+    r.rnBridge = !!(window.ReactNativeWebView && window.ReactNativeWebView.postMessage);
+    r.wasm = typeof WebAssembly;
+    if (typeof WebAssembly === 'object') {
+      r.wasmInstantiate = await WebAssembly.instantiate(ADD_WASM).then(function (x) { return x.instance.exports.add(2, 3) === 5 ? 'ok' : 'wrong'; }, function (e) { return 'error: ' + e.message; });
+      r.wasmSimd = safe(function () { return WebAssembly.validate(SIMD_WASM); });
+      r.wasmThreads = safe(function () { return WebAssembly.validate(THREADS_WASM); });
+      r.wasmStreaming = typeof WebAssembly.instantiateStreaming;
+    }
+    r.sharedArrayBuffer = typeof SharedArrayBuffer;
+    r.crossOriginIsolated = typeof crossOriginIsolated === 'undefined' ? 'n/a' : crossOriginIsolated;
+    r.webgl2 = safe(function () { var gl = document.createElement('canvas').getContext('webgl2'); return gl ? gl.getParameter(gl.VERSION) : false; });
+    r.webgl1 = safe(function () { return !!document.createElement('canvas').getContext('webgl'); });
+    r.indexedDB = await new Promise(function (res) {
+      try {
+        var q = indexedDB.open('vega-probe', 1);
+        q.onupgradeneeded = function () { q.result.createObjectStore('s'); };
+        q.onsuccess = function () { q.result.close(); res('ok'); };
+        q.onerror = function () { res('error: ' + (q.error && q.error.message)); };
+      } catch (e) { res('error: ' + e.message); }
+    });
+    r.localStorage = safe(function () { localStorage.setItem('vp', '1'); return localStorage.getItem('vp') === '1' ? 'ok' : 'fail'; });
+    r.serviceWorker = 'serviceWorker' in navigator;
+    r.esModules = 'noModule' in document.createElement('script');
+    r.fetchHttps = await fetch('https://www.amazon.com/robots.txt', { mode: 'no-cors' }).then(function (x) { return 'ok (' + x.type + ')'; }, function (e) { return 'error: ' + e.message; });
+    r.fetchFileWasm = await fetch('probe.wasm').then(function (x) { return 'status ' + x.status + ' ' + x.headers.get('content-type'); }, function (e) { return 'error: ' + e.message; });
+    return r;
+  }
+
+  var out = document.getElementById('out');
+  run().then(function (r) { post(r); out.textContent = JSON.stringify(r, null, 2); },
+             function (e) { out.textContent = 'probe failed: ' + e; post({ type: 'probe', error: String(e) }); });
+
+  // IAP bridge: native injects window.__iapResult(json) after calling react-native-iap.
+  window.__iapResult = function (res) {
+    document.getElementById('iap').textContent = 'IAP → ' + JSON.stringify(res, null, 2);
+  };
+  var SKU = (new URLSearchParams(location.search)).get('sku') || 'com.fungiblefarm.anycommerce.test_consumable';
+  document.getElementById('b-products').onclick = function () { post({ type: 'iap.getProducts', skus: [SKU] }); };
+  document.getElementById('b-purchase').onclick = function () { post({ type: 'iap.purchase', sku: SKU }); };
+})();
+</script>
+</body>
+</html>
