@@ -69,6 +69,8 @@ export const test = base.extend<{ signIn: (p: Person) => Promise<void> }, { idp:
       idp.person = p;
       await page.goto('/admin/');
       await page.getByTestId('admin-sso').click();
+      // a page.goto before this point would cancel the sign-in
+      if (p.role) await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
     });
   },
 });
