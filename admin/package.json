@@ -1,0 +1,38 @@
+{
+  "name": "admin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vue-tsc -b",
+    "test": "vitest run",
+    "e2e": "playwright test --trace off"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.169",
+    "@nuxt/ui": "^4.13.3",
+    "oidc-client-ts": "^3.5.0",
+    "openapi-fetch": "^0.17.0",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.48",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "@vue/tsconfig": "^0.8.1",
+    "jsdom": "^31.3.0",
+    "oauth2-mock-server": "^9.5.0",
+    "openapi-typescript": "^7.13.0",
+    "playwright-core": "^1.63.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-wasm": "^3.6.0",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.4"
+  }
+}

@@ -40,6 +40,28 @@ test-wasm:
 # vitest (loads the real wasm core) + type-check/build
 test-frontend: build-wasm
     cd frontend-v3 && ([ -d node_modules ] || npm ci) && npm test && npm run build
+    # shoppers never download admin code
+    ! grep -rlE 'admin/api|staff-token' frontend-v3/dist
+
+# staff admin app: vitest + build + type-check
+test-admin: build-wasm
+    cd admin && ([ -d node_modules ] || npm ci) && npm test && npm run build
+
+# dev server for the admin on :3001/admin/ (proxies /admin/api → $API_UPSTREAM, default :8080)
+dev-admin:
+    cd admin && npm run dev
+
+# regenerate admin/src/api/schema.d.ts from the backend's OpenAPI document
+admin-api-types:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    spec=$(mktemp); trap 'rm -f "$spec"' EXIT
+    (cd "${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}" && cargo run -q -p commercerack-server -- openapi) >"$spec"
+    cd admin && ([ -d node_modules ] || npm ci) && npx openapi-typescript "$spec" -o src/api/schema.d.ts
+
+# backend commit this repo is built and tested against: the rules crate pinned in wasm-api/Cargo.toml
+backend-ref:
+    @sed -n 's/^commercerack-rules = .*rev = "\([0-9a-f]*\)".*/\1/p' wasm-api/Cargo.toml
 
 # ---- e2e: Vue storefront against the Rust API (fungible-farm/commercerack-backend) ----
 # BACKEND_DIR: backend checkout; CRK_DATABASE_URL: Postgres (db is dropped + recreated)
@@ -66,7 +88,14 @@ e2e: build-wasm e2e-backend
     #!/usr/bin/env bash
     set -euo pipefail
     trap 'just e2e-backend-stop' EXIT
-    cd frontend-v3 && npm run build && npx playwright test --trace off
+    (cd frontend-v3 && npm run build && npx playwright test --trace off)
+    just admin-api-types && git diff --exit-code admin/src/api/schema.d.ts
+    just e2e-admin
+
+# admin e2e only; needs a running e2e-backend (sign-in goes through a mock Entra issuer)
+[group('e2e')]
+e2e-admin:
+    cd admin && ([ -d node_modules ] || npm ci) && npx playwright test --trace off
 
 # optional: e2e through `rust-anything app capture`, then replay the cases on a fresh backend
 [group('e2e')]
@@ -112,6 +141,8 @@ docker-smoke: docker-build
 ci-rust: lint-rust test-wasm
 
 ci-frontend: test-frontend
+
+ci-admin: test-admin
 
 ci-docker: docker-smoke
 

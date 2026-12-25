@@ -1,0 +1,53 @@
+import { watch } from 'vue';
+import { createRouter, createWebHistory, type RouterHistory } from 'vue-router';
+import { message } from '@/api/client';
+import { allows, restore, session, type Role } from '@/auth/session';
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    title: string;
+    /** Reachable without signing in. */
+    public?: boolean;
+    /** Lowest role that may open the page (default: any). */
+    role?: Role;
+  }
+}
+
+export function createAdminRouter(history: RouterHistory) {
+  const router = createRouter({
+    history,
+    routes: [
+      // Entra returns to /admin?code&state (the registered address)
+      { path: '/', redirect: (to) => (to.query.state ? { name: 'sign-in', query: to.query } : { name: 'orders' }) },
+      { path: '/sign-in', name: 'sign-in', meta: { title: 'Sign in', public: true }, component: () => import('@/auth/SignInView.vue') },
+      { path: '/orders', name: 'orders', meta: { title: 'Orders' }, component: () => import('@/features/orders/OrdersView.vue') },
+      { path: '/audit-log', name: 'audit-log', meta: { title: 'Audit log', role: 'admin' }, component: () => import('@/features/audit/AuditLogView.vue') },
+      { path: '/:rest(.*)*', name: 'not-found', meta: { title: 'Page not found' }, component: () => import('@/layout/NotFoundView.vue') },
+    ],
+  });
+
+  router.beforeEach(async (to) => {
+    if (to.meta.public) return true;
+    const signedIn = await restore().catch((e: unknown) => {
+      session.notice ??= message(e); // an ended session has said so already
+      return false;
+    });
+    if (!signedIn) return { name: 'sign-in', query: to.path === '/orders' ? {} : { next: to.fullPath } };
+    if (to.meta.role && !allows(to.meta.role)) return { name: 'not-found', params: { rest: to.path.slice(1).split('/') }, replace: true };
+    return true;
+  });
+  router.afterEach((to) => {
+    document.title = `${to.meta.title} · ${session.me?.shop.name ?? 'Admin'}`;
+  });
+  // the session can end under an open page
+  watch(
+    () => session.notice,
+    (n) => {
+      const at = router.currentRoute.value;
+      if (n && at.matched.length && !at.meta.public) void router.push({ name: 'sign-in', query: { next: at.fullPath } });
+    },
+  );
+  return router;
+}
+
+export const router = createAdminRouter(createWebHistory(import.meta.env.BASE_URL));

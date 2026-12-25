@@ -16,9 +16,9 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    fs: { allow: ['..'] }, // the wasm package sits beside this app
     // dev + `vite preview` (preview inherits server.proxy): REST storefront API
     proxy: {
-      '/admin/api': { target: process.env.API_UPSTREAM || 'http://localhost:8080' },
       '/storefront': {
         target: process.env.API_UPSTREAM || 'http://localhost:8080',
       },
