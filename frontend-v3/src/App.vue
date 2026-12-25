@@ -5,6 +5,9 @@ import { useCartStore } from '@/stores/cart';
 import { stripeKey, useCheckoutStore } from '@/stores/checkout';
 import { useAuthStore } from '@/stores/auth';
 
+const shopName = import.meta.env.VITE_SHOP_NAME || 'Store';
+/** Banner on every page, e.g. "Demo store: test payments only". */
+const notice = import.meta.env.VITE_SHOP_NOTICE || '';
 const cart = useCartStore();
 const checkout = useCheckoutStore();
 const auth = useAuthStore();
@@ -25,7 +28,7 @@ function search() {
 <template>
   <div class="app">
     <header>
-      <RouterLink to="/" class="brand">Store</RouterLink>
+      <RouterLink to="/" class="brand">{{ shopName }}</RouterLink>
       <form role="search" @submit.prevent="search">
         <input v-model="q" type="search" name="q" placeholder="Search products" aria-label="Search products" />
         <button type="submit">Search</button>
@@ -44,6 +47,7 @@ function search() {
       <RouterLink :to="{ name: 'order', params: { cartId: checkout.pendingOrder.cartId } }">
         {{ stripeKey() ? 'View and pay' : 'View order' }}</RouterLink>
     </p>
+    <p v-if="notice" class="notice" data-testid="notice">{{ notice }}</p>
     <main class="container">
       <RouterView />
     </main>
@@ -59,5 +63,6 @@ header a { color: #fff; text-decoration: none; }
 .container { max-width: 1000px; margin: 0 auto; padding: 2rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; list-style: none; padding: 0; }
 .error { color: #b00020; }
+.notice { margin: 0; padding: 0.5rem 2rem; background: #e3f0ff; text-align: center; }
 .pending-order { margin: 0; padding: 0.5rem 2rem; background: #fff4d6; }
 </style>

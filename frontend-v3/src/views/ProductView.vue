@@ -41,6 +41,8 @@ async function addToCart() {
   <NotFoundView v-if="products.notFound" what="Product" />
   <article v-else-if="product" class="product">
     <h1>{{ product.title }}</h1>
+    <img v-for="m in product.media" :key="m.id" :src="m.url" :alt="m.alt || product.title" :width="m.width" :height="m.height"
+      class="media" data-testid="product-image" />
     <p class="description">{{ product.description }}</p>
     <label v-if="product.variants.length > 1">
       Variant
@@ -64,6 +66,8 @@ async function addToCart() {
 </template>
 
 <style scoped>
+.media { display: block; max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+.description { white-space: pre-line; }
 .price { font-size: 1.5rem; font-weight: bold; color: #2e7d32; margin: 1rem 0; }
 label { display: block; margin: 0.5rem 0; }
 </style>
