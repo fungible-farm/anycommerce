@@ -28,6 +28,16 @@ export interface Variant {
   available: number | null;
 }
 
+/** Product image, in display order. */
+export interface Media {
+  id: string;
+  url: string;
+  alt: string;
+  width: number;
+  height: number;
+  thumbnail_url: string;
+}
+
 export interface Product {
   id: string;
   handle: string;
@@ -39,6 +49,8 @@ export interface Product {
   tags: string[];
   options: ProductOption[];
   variants: Variant[];
+  /** Images by position; the first one represents the product. */
+  media: Media[];
   created_at: string;
   updated_at: string;
 }

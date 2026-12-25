@@ -62,7 +62,7 @@ const paymentLabel = (o: Order) =>
 
 <template>
   <NotFoundView v-if="notFound" what="Order" />
-  <section v-else-if="order" data-testid="order-confirmation">
+  <section v-else-if="order" class="narrow" data-testid="order-confirmation">
     <h1>Thank you! Order #<span data-testid="order-number">{{ order.number }}</span></h1>
     <p>A confirmation will be sent to <strong>{{ order.email }}</strong>.</p>
     <p data-testid="payment-status" :class="order.financial_status">
@@ -107,6 +107,7 @@ const paymentLabel = (o: Order) =>
 </template>
 
 <style scoped>
-.totals { display: grid; grid-template-columns: max-content max-content; gap: 0.25rem 2rem; }
-dd { margin: 0; text-align: right; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 0.5rem 0; border-bottom: var(--border); vertical-align: top; }
+td:last-child { text-align: right; white-space: nowrap; padding-left: 1rem; }
 </style>
