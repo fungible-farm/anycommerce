@@ -16,6 +16,12 @@ import type { Address, Cart, Order, ShippingRate } from '@/types';
 import { useCartStore } from './cart';
 
 export const stripeKey = (): string => import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ?? '';
+/** PayPal REST app client id (public); empty = no PayPal button. */
+export const paypalClientId = (): string => import.meta.env.VITE_PAYPAL_CLIENT_ID ?? '';
+/** Which PayPal the id belongs to. Anything but "live" is the sandbox, so a typo never takes real money. */
+export const paypalEnvironment = (): 'production' | 'sandbox' =>
+  import.meta.env.VITE_PAYPAL_ENV === 'live' ? 'production' : 'sandbox';
+export const paysOnline = (): boolean => !!stripeKey() || !!paypalClientId();
 /** The storefront API can't tell "shop has no rates (ships free)" from "no rate for this address", so a shop
  *  without rates opts in at build time; otherwise an empty quote means we don't ship there (checkout → 422). */
 export const shipsFree = (): boolean => import.meta.env.VITE_SHOP_SHIPS_FREE === 'true';
@@ -149,21 +155,22 @@ export const useCheckoutStore = defineStore('checkout', {
       if (placed) await this.startPayment();
     },
 
-    /** Stripe PaymentIntent when a publishable key is configured; otherwise the order stays payment-pending.
-     *  Retryable: a failed intent leaves the shopper on the payment step with the error. */
+    /** Stripe PaymentIntent when a publishable key is configured; the PayPal button needs nothing up front.
+     *  With neither, the order stays payment-pending. Retryable: a failed intent leaves the shopper on the payment step with the error. */
     async startPayment() {
       if (!this.order) return;
       const orderId = this.order.id;
       if (this.order.financial_status === 'paid') return this.completePayment('paid'); // gift cards covered it
-      if (!stripeKey()) return this.completePayment('pending');
+      if (!paysOnline()) return this.completePayment('pending');
+      if (!stripeKey()) return; // PayPal only
       let pending = false;
       await this.remote(async () => {
         try {
           this.clientSecret = (await api.paymentIntent(orderId, this.orderCartId ?? undefined)).client_secret;
         } catch (e) {
-          // backend without commercerack-payments mounted → order stays payment-pending
+          // backend without Stripe → PayPal alone, or the order stays payment-pending
           if (!(e instanceof ApiError && e.isNotFound)) throw e;
-          pending = true;
+          pending = !paypalClientId();
         }
       });
       if (pending) this.completePayment('pending');

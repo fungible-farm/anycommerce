@@ -37,7 +37,7 @@ async function applyGiftCard() {
     <form data-testid="discount-form" @submit.prevent="applyDiscount">
       <label for="promo-discount">Discount code</label>
       <input id="promo-discount" v-model="discountCode" data-testid="discount-input" autocomplete="off" />
-      <button type="submit" :disabled="cart.loading">Apply code</button>
+      <button type="submit" class="quiet" :disabled="cart.loading">Apply code</button>
       <span v-if="errors.discount" class="error" role="alert" data-testid="discount-error">{{ errors.discount }}</span>
     </form>
     <ul v-if="cart.cart?.discount_codes?.length" class="applied">
@@ -53,7 +53,7 @@ async function applyGiftCard() {
     <form data-testid="gift-card-form" @submit.prevent="applyGiftCard">
       <label for="promo-gift">Gift card</label>
       <input id="promo-gift" v-model="giftCode" data-testid="gift-card-input" autocomplete="off" />
-      <button type="submit" :disabled="cart.loading">Apply gift card</button>
+      <button type="submit" class="quiet" :disabled="cart.loading">Apply gift card</button>
       <span v-if="errors.gift" class="error" role="alert" data-testid="gift-card-error">{{ errors.gift }}</span>
     </form>
     <ul v-if="cart.cart?.gift_cards?.length" class="applied">
@@ -68,6 +68,8 @@ async function applyGiftCard() {
 </template>
 
 <style scoped>
-.promo form { display: flex; gap: 0.5rem; align-items: center; margin: 0.5rem 0; flex-wrap: wrap; }
-.applied { list-style: none; padding: 0; margin: 0 0 0.5rem; }
+.promo form { display: grid; grid-template-columns: 1fr max-content; gap: 0 0.5rem; align-items: center; margin: 0 0 0.75rem; }
+.promo label, .promo .error { grid-column: 1 / -1; }
+.promo button { margin: 0; }
+.applied { list-style: none; padding: 0; margin: 0 0 0.75rem; }
 </style>

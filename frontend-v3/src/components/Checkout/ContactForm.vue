@@ -9,7 +9,7 @@ const checkout = useCheckoutStore();
 const cart = useCartStore();
 const blank: Address = {
   first_name: '', last_name: '', company: '', line1: '', line2: '', city: '',
-  region: '', postal_code: '', country: 'US', phone: '',
+  region: '', postal_code: '', country: import.meta.env.VITE_SHOP_COUNTRY || 'US', phone: '',
 };
 // prefill: what the shopper entered this session, else what the cart already holds
 const form = reactive({

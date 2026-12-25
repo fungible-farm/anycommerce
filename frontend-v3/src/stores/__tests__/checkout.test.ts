@@ -162,6 +162,28 @@ describe('checkout store (wasm state machine + REST)', () => {
     expect(s.state.payment).toBe('pending');
   });
 
+  it('PayPal alone → waits on the payment step without a PaymentIntent', async () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', '');
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', 'cid');
+    const s = await atShipping();
+    await s.selectRate('r1');
+    api.checkout.mockResolvedValue({ id: 'o1', number: 1001 });
+    await s.placeOrder();
+    expect(api.paymentIntent).not.toHaveBeenCalled();
+    expect([s.step, s.clientSecret, s.error]).toEqual(['payment', null, null]);
+  });
+
+  it('card payments missing on the backend (404) leave PayPal on offer', async () => {
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_123');
+    vi.stubEnv('VITE_PAYPAL_CLIENT_ID', 'cid');
+    const s = await atShipping();
+    await s.selectRate('r1');
+    api.checkout.mockResolvedValue({ id: 'o1', number: 1001 });
+    api.paymentIntent.mockRejectedValue(new ApiError(404, 'not_found', 'not found'));
+    await s.placeOrder();
+    expect([s.step, s.error]).toEqual(['payment', null]);
+  });
+
   it('checkout conflict (oversell) keeps the shopper on payment with the error', async () => {
     const s = await atShipping();
     await s.selectRate('r1');

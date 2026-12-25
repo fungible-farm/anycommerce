@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(__dirname, './src'),
+      // one shop's look: SHOP_THEME=path/to/theme.css at build time, overriding the variables in src/style.css
+      '@shop-theme': process.env.SHOP_THEME ? resolve(process.env.SHOP_THEME) : resolve(__dirname, './src/theme.css'),
       '@wasm': resolve(__dirname, '../wasm-api/pkg'),
     },
   },
@@ -16,6 +18,7 @@ export default defineConfig({
     port: 3000,
     // dev + `vite preview` (preview inherits server.proxy): REST storefront API
     proxy: {
+      '/admin/api': { target: process.env.API_UPSTREAM || 'http://localhost:8080' },
       '/storefront': {
         target: process.env.API_UPSTREAM || 'http://localhost:8080',
       },

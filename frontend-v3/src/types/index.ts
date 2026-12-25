@@ -28,6 +28,16 @@ export interface Variant {
   available: number | null;
 }
 
+/** Product image, in display order. */
+export interface Media {
+  id: string;
+  url: string;
+  alt: string;
+  width: number;
+  height: number;
+  thumbnail_url: string;
+}
+
 export interface Product {
   id: string;
   handle: string;
@@ -39,6 +49,8 @@ export interface Product {
   tags: string[];
   options: ProductOption[];
   variants: Variant[];
+  /** Images by position; the first one represents the product. */
+  media: Media[];
   created_at: string;
   updated_at: string;
 }
@@ -220,4 +232,16 @@ export interface CustomerProfile {
   /** password or linked SSO login */
   registered: boolean;
   created_at: string;
+}
+
+export interface PaypalOrder {
+  paypal_order_id: string;
+  amount_minor: number;
+  currency: string;
+}
+
+export interface PaypalCapture {
+  status: 'succeeded' | 'processing' | 'declined';
+  /** PayPal's reason for a decline. */
+  code: string | null;
 }
