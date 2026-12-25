@@ -1,6 +1,6 @@
 # AnyCommerce storefront
 
-Vue 3 storefront for the Rust [CommerceRack API](https://github.com/fungible-farm/commercerack-backend)
+Vue 3 storefront for the Rust CommerceRack API
 (`/storefront/api/v1`). Vue is the UI shell; domain logic lives in a Rust core compiled to wasm.
 
 ```
@@ -33,7 +33,7 @@ just dev              # Vite on :3000, proxies /storefront → $API_UPSTREAM (de
 just test-wasm        # cargo test (unit + proptest) + wasm-pack test --node (wasm_bindgen boundary)
 just test-admin       # admin app: vitest + vite build + vue-tsc
 just test-frontend    # vitest (loads the real wasm) + vue-tsc + vite build
-BACKEND_DIR=../commercerack-backend just e2e   # Postgres on 127.0.0.1:5432; fresh DB, seed, Playwright
+just e2e              # Postgres on 127.0.0.1:5432; fresh DB, seed, Playwright
 ```
 
 CI (`.github/workflows/e2e.yml`) runs them against the backend commit pinned in `wasm-api/Cargo.toml` (`just backend-ref`).

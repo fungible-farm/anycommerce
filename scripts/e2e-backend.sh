@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build + fresh DB + migrate + bootstrap + serve (background) + seed the CommerceRack API for e2e.
-# Env: BACKEND_DIR (../commercerack-backend), CRK_DATABASE_URL (postgres://postgres@127.0.0.1:5432/crk_e2e),
+# Env: BACKEND_DIR (../backend), CRK_DATABASE_URL (postgres://postgres@127.0.0.1:5432/crk_e2e),
 #      E2E_API_PORT (8080, else $PORT), E2E_FIXTURE (frontend-v3/e2e/fixtures/catalog.json),
 #      E2E_STATE_DIR (.e2e), CRK_SMTP_URL (file://$E2E_STATE_DIR/mail: one .eml per message; the e2e
 #      suite reads them). Also starts `commercerack worker` (outbox relay → order emails). Synthetic data only.
@@ -9,7 +9,7 @@
 set -euo pipefail
 fg=false; [ "${1:-}" = --foreground ] && fg=true
 root=$(cd "$(dirname "$0")/.." && pwd)
-backend=$(cd "${BACKEND_DIR:-$root/../commercerack-backend}" && pwd)
+backend=$(cd "${BACKEND_DIR:-$root/../backend}" && pwd)
 export CRK_DATABASE_URL=${CRK_DATABASE_URL:-postgres://postgres@127.0.0.1:5432/crk_e2e}
 port=${E2E_API_PORT:-${PORT:-8080}}
 serve_port=$port; $fg && port=$((port + 1000))
