@@ -41,6 +41,7 @@ export default defineConfig({
     port: 3001,
     fs: { allow: ['..'] }, // the wasm package sits beside this app
     // dev + `vite preview` (preview inherits server.proxy)
-    proxy: { '/admin/api': { target: process.env.API_UPSTREAM || 'http://localhost:8080' } },
+    // `/media`: images of an API that keeps files itself
+    proxy: Object.fromEntries(['/admin/api', '/media'].map((p) => [p, { target: process.env.API_UPSTREAM || 'http://localhost:8080' }])),
   },
 })

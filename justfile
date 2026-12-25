@@ -56,21 +56,21 @@ admin-api-types:
     #!/usr/bin/env bash
     set -euo pipefail
     spec=$(mktemp); trap 'rm -f "$spec"' EXIT
-    (cd "${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}" && cargo run -q -p commercerack-server -- openapi) >"$spec"
+    (cd "${BACKEND_DIR:-{{justfile_directory()}}/../backend}" && cargo run -q -p commercerack-server -- openapi) >"$spec"
     cd admin && ([ -d node_modules ] || npm ci) && npx openapi-typescript "$spec" -o src/api/schema.d.ts
 
 # backend commit this repo is built and tested against: the rules crate pinned in wasm-api/Cargo.toml
 backend-ref:
     @sed -n 's/^commercerack-rules = .*rev = "\([0-9a-f]*\)".*/\1/p' wasm-api/Cargo.toml
 
-# ---- e2e: Vue storefront against the Rust API (fungible-farm/commercerack-backend) ----
+# ---- e2e: Vue storefront against the Rust API (the backend submodule of PromptExecution/ecommerce) ----
 # BACKEND_DIR: backend checkout; CRK_DATABASE_URL: Postgres (db is dropped + recreated)
 
 # build + fresh DB + migrate + bootstrap + seed + serve backend on :8080 (background)
 [group('e2e')]
 e2e-backend:
     cd frontend-v3 && ([ -d node_modules ] || npm ci)
-    BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}" scripts/e2e-backend.sh
+    BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../backend}" scripts/e2e-backend.sh
 
 # stop the background backend started by e2e-backend
 [group('e2e')]
@@ -106,7 +106,7 @@ e2e-verify: build-wasm e2e-backend
     (cd frontend-v3 && npm run build)
     scripts/e2e-capture.sh
     just e2e-backend-stop
-    BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}" scripts/e2e-replay.sh
+    BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../backend}" scripts/e2e-replay.sh
 
 # Run frontend in development mode
 dev:
@@ -292,7 +292,7 @@ init: install build
 demo:
     #!/usr/bin/env bash
     set -euo pipefail
-    export BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../commercerack-backend}"
+    export BACKEND_DIR="${BACKEND_DIR:-{{justfile_directory()}}/../backend}"
     [ -f "$BACKEND_DIR/Dockerfile" ] || { echo "backend checkout not found at $BACKEND_DIR (set BACKEND_DIR)"; exit 1; }
     scripts/demo-env.sh .env.demo
     set -a; . ./.env.demo; set +a

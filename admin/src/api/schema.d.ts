@@ -129,6 +129,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/v1/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_collection"];
+        put?: never;
+        post?: never;
+        /** Delete a collection; its products stay. */
+        delete: operations["delete_collection"];
+        options?: never;
+        head?: never;
+        patch: operations["update_collection"];
+        trace?: never;
+    };
     "/admin/api/v1/collections/{id}/products": {
         parameters: {
             query?: never;
@@ -136,7 +153,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Every product of a collection, drafts included, in display order. */
+        get: operations["get_collection_products"];
         put: operations["set_collection_products"];
         post?: never;
         delete?: never;
@@ -283,6 +301,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/v1/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock of every variant, by product title; `max_available` finds what runs low. */
+        get: operations["list_stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/v1/locations": {
         parameters: {
             query?: never;
@@ -297,6 +332,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an empty location. 409 for the default one, or while it holds or owes stock. */
+        delete: operations["delete_location"];
+        options?: never;
+        head?: never;
+        /** Rename, close, reopen or make default. 409 when that would close the default location. */
+        patch: operations["update_location"];
         trace?: never;
     };
     "/admin/api/v1/me": {
@@ -502,6 +555,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/v1/products/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change status, tags and prices of up to 250 products, all or nothing. Each price names the one it
+         *     replaces: 409 when any differs, so nobody overwrites a price they have not seen.
+         */
+        post: operations["bulk_edit_products"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/products/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vendors, product types and tags in use, for filters and suggestions. */
+        get: operations["product_facets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/v1/products/{id}": {
         parameters: {
             query?: never;
@@ -518,7 +608,7 @@ export interface paths {
         patch: operations["update_product"];
         trace?: never;
     };
-    "/admin/api/v1/products/{id}/media": {
+    "/admin/api/v1/products/{id}/duplicate": {
         parameters: {
             query?: never;
             header?: never;
@@ -527,8 +617,70 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Copy a product with its variants and images, as a draft without SKUs, barcodes or stock. */
+        post: operations["duplicate_product"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/products/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the order and alt texts of all images; the first is the main one. 409 when images were added
+         *     or deleted meanwhile. Admin only.
+         */
+        put: operations["arrange"];
         /** Upload an image (multipart `file` + optional `alt`); appended after existing images. Admin only. */
         post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/products/{id}/media/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Announce an image that is too big for a request to the API; the browser then sends it straight to
+         *     storage and calls `POST …/media/uploads/{upload_id}`. `null` = this server keeps files itself: use
+         *     `POST …/media`. Admin only.
+         */
+        post: operations["announce_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/products/{id}/media/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an image the browser has sent to storage: the same checks as `POST …/media`. 404 when nothing
+         *     arrived. Admin only.
+         */
+        post: operations["finish_upload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -547,6 +699,26 @@ export interface paths {
         post?: never;
         /** Remove an image (row first, then the objects). Admin only. */
         delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/products/{id}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a product's options and variants in one step: rows with an `id` keep their stock and
+         *     history, rows without are created, variants not named are deleted. 409 when a named one is gone.
+         */
+        put: operations["set_product_options"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1251,6 +1423,8 @@ export interface components {
             reference?: string | null;
         };
         Adjustment: {
+            /** @description Staff member or API key; `null` = checkout or a background job. */
+            actor?: string | null;
             /** Format: int32 */
             available_delta: number;
             /** Format: int32 */
@@ -1262,6 +1436,7 @@ export interface components {
             /** Format: uuid */
             location_id: string;
             reason: string;
+            /** @description Order id, or what the person wrote. */
             reference?: string | null;
         };
         ApiKeyCreated: {
@@ -1303,6 +1478,14 @@ export interface components {
             id: string;
             /** @description Path called, or the sign-in method. */
             subject: string;
+        };
+        BulkEdit: {
+            add_tags?: string[];
+            /** @description Variants of `product_ids`. */
+            prices?: components["schemas"]["PriceEdit"][];
+            product_ids: string[];
+            remove_tags?: string[];
+            status?: null | components["schemas"]["ProductStatus"];
         };
         CancelOrder: {
             reason?: string;
@@ -1391,6 +1574,22 @@ export interface components {
             description?: string;
             handle?: string | null;
             published?: boolean;
+            title: string;
+        };
+        CollectionPatch: {
+            description?: string | null;
+            handle?: string | null;
+            published?: boolean | null;
+            title?: string | null;
+        };
+        /** @description A product as listed inside a collection. */
+        CollectionProduct: {
+            handle: string;
+            /** Format: uuid */
+            id: string;
+            /** @description `draft`, `active` or `archived`; only active ones show in the store. */
+            status: string;
+            thumbnail_url?: string | null;
             title: string;
         };
         CollectionProducts: {
@@ -1507,6 +1706,11 @@ export interface components {
         };
         /** @enum {string} */
         FinancialStatus: "pending" | "authorized" | "partially_paid" | "paid" | "partially_refunded" | "refunded" | "voided";
+        FinishUpload: {
+            /** @description Alt text (≤ 512 chars). */
+            alt?: string;
+            content_type: string;
+        };
         FulfillOrder: {
             tracking?: string | null;
         };
@@ -1537,6 +1741,18 @@ export interface components {
         };
         GiftCardPatch: {
             active: boolean;
+        };
+        /** @description A product's options and all its variants, in display order. */
+        Grid: {
+            options: components["schemas"]["OptionInput"][];
+            variants: components["schemas"]["GridVariant"][];
+        };
+        GridVariant: components["schemas"]["VariantInput"] & {
+            /**
+             * Format: uuid
+             * @description The variant this row changes; without it the row is a new variant.
+             */
+            id?: string | null;
         };
         IdentityProvider: {
             /** @description Accepted `aud` values (Zitadel project id). */
@@ -1585,6 +1801,13 @@ export interface components {
             is_default: boolean;
             name: string;
         };
+        LocationPatch: {
+            /** @description `false` closes the location: its stock stays counted but is no longer for sale. */
+            active?: boolean | null;
+            /** @description `true` makes it the default; the previous default stops being it. `false` is refused. */
+            is_default?: boolean | null;
+            name?: string | null;
+        };
         Login: {
             email: string;
             password: string;
@@ -1618,6 +1841,15 @@ export interface components {
             url: string;
             /** Format: int32 */
             width: number;
+        };
+        MediaEdit: {
+            alt?: string;
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description All images of a product in display order; the first is its main image. */
+        MediaOrder: {
+            media: components["schemas"]["MediaEdit"][];
         };
         Money: {
             /**
@@ -1666,6 +1898,11 @@ export interface components {
             reason?: string;
             /** @description Shipped items that came back and go into stock again. */
             restock?: components["schemas"]["ShippedLine"][];
+        };
+        NewUpload: {
+            byte_size: number;
+            /** @description image/jpeg, image/png, image/gif or image/webp. */
+            content_type: string;
         };
         Note: {
             /** @description Name at the time of writing. */
@@ -1769,6 +2006,10 @@ export interface components {
                 media: components["schemas"]["Media"][];
                 options: components["schemas"]["ProductOption"][];
                 product_type: string;
+                /** @description Meta description for search engines; empty = use `description`. */
+                seo_description: string;
+                /** @description Page title for search engines; empty = use `title`. */
+                seo_title: string;
                 status: components["schemas"]["ProductStatus"];
                 tags: string[];
                 title: string;
@@ -1825,6 +2066,18 @@ export interface components {
             /** @description PayPal order id: what the JS SDK's `createOrder` resolves to. */
             paypal_order_id: string;
         };
+        /** @description One price of a bulk change, as the person saw it. */
+        PriceEdit: {
+            /**
+             * Format: int64
+             * @description The price the preview started from; the whole edit is refused (409) if it has changed since.
+             */
+            from_minor: number;
+            /** Format: int64 */
+            to_minor: number;
+            /** Format: uuid */
+            variant_id: string;
+        };
         Product: {
             /** Format: date-time */
             created_at: string;
@@ -1836,6 +2089,10 @@ export interface components {
             media: components["schemas"]["Media"][];
             options: components["schemas"]["ProductOption"][];
             product_type: string;
+            /** @description Meta description for search engines; empty = use `description`. */
+            seo_description: string;
+            /** @description Page title for search engines; empty = use `title`. */
+            seo_title: string;
             status: components["schemas"]["ProductStatus"];
             tags: string[];
             title: string;
@@ -1844,17 +2101,38 @@ export interface components {
             variants: components["schemas"]["Variant"][];
             vendor: string;
         };
+        /** @description What the shop's products use, for filters and suggestions. */
+        ProductFacets: {
+            product_types: string[];
+            tags: string[];
+            vendors: string[];
+        };
         ProductInput: {
             description?: string;
             /** @description URL handle; derived from title when omitted. */
             handle?: string | null;
             options?: components["schemas"]["OptionInput"][];
             product_type?: string;
+            seo_description?: string;
+            seo_title?: string;
             status?: components["schemas"]["ProductStatus"];
             tags?: string[];
             title: string;
             variants: components["schemas"]["VariantInput"][];
             vendor?: string;
+        };
+        ProductList: {
+            items: components["schemas"]["Product"][];
+            /**
+             * Format: uuid
+             * @description Pass as `after` for the next page; `null` at the end.
+             */
+            next?: string | null;
+            /**
+             * Format: int64
+             * @description Products that match, on all pages.
+             */
+            total: number;
         };
         ProductOption: {
             /** Format: uuid */
@@ -1868,6 +2146,8 @@ export interface components {
             description?: string | null;
             handle?: string | null;
             product_type?: string | null;
+            seo_description?: string | null;
+            seo_title?: string | null;
             status?: null | components["schemas"]["ProductStatus"];
             tags?: string[] | null;
             title?: string | null;
@@ -2002,6 +2282,8 @@ export interface components {
              * @description Defaults to the shop's default location.
              */
             location_id?: string | null;
+            /** @description Why, for the history. */
+            reference?: string | null;
         };
         SetQuantity: {
             /**
@@ -2038,6 +2320,10 @@ export interface components {
             id: string;
             name: string;
         };
+        StaffCollection: components["schemas"]["Collection"] & {
+            /** Format: int64 */
+            product_count: number;
+        };
         StaffLogin: {
             email: string;
             password: string;
@@ -2050,6 +2336,33 @@ export interface components {
             fulfillments: components["schemas"]["Fulfillment"][];
             notes: components["schemas"]["Note"][];
             tags: string[];
+        };
+        StockPage: {
+            items: components["schemas"]["StockRow"][];
+            /**
+             * Format: uuid
+             * @description Pass as `after` for the next page; `null` at the end.
+             */
+            next?: string | null;
+        };
+        StockRow: {
+            allow_backorder: boolean;
+            /**
+             * Format: int64
+             * @description Sum over the active locations, or the one asked for.
+             */
+            available: number;
+            /** @description One per location that has ever held it. */
+            levels: components["schemas"]["Level"][];
+            /** Format: uuid */
+            product_id: string;
+            product_title: string;
+            sku?: string | null;
+            thumbnail_url?: string | null;
+            tracked: boolean;
+            /** Format: uuid */
+            variant_id: string;
+            variant_title: string;
         };
         TaxLine: {
             amount: components["schemas"]["Money"];
@@ -2119,6 +2432,12 @@ export interface components {
              */
             file: string;
         };
+        UploadTicket: {
+            /** Format: uuid */
+            upload_id: string;
+            /** @description `PUT` the file here within 15 minutes, with the announced `Content-Type`. */
+            url: string;
+        };
         Variant: {
             /**
              * Format: int64
@@ -2162,6 +2481,8 @@ export interface components {
             weight_g?: number;
         };
         VariantPatch: {
+            allow_backorder?: boolean | null;
+            /** @description `""` clears it. */
             barcode?: string | null;
             /**
              * Format: int64
@@ -2170,8 +2491,10 @@ export interface components {
             compare_at_minor?: number | null;
             /** Format: int64 */
             price_minor?: number | null;
+            /** @description `""` clears it. */
             sku?: string | null;
             title?: string | null;
+            track_inventory?: boolean | null;
             /** Format: int32 */
             weight_g?: number | null;
         };
@@ -2423,7 +2746,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Collection"][];
+                    "application/json": components["schemas"]["StaffCollection"][];
                 };
             };
         };
@@ -2448,6 +2771,128 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Collection"];
                 };
+            };
+        };
+    };
+    get_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffCollection"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffCollection"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_collection_products: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionProduct"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2888,6 +3333,37 @@ export interface operations {
             };
         };
     };
+    list_stock: {
+        parameters: {
+            query?: {
+                /** @description 1 to 250, default 50. */
+                limit?: number | null;
+                /** @description `next` of the previous page. */
+                after?: string | null;
+                /** @description Part of a product title, variant title or SKU. */
+                q?: string | null;
+                product_id?: string | null;
+                /** @description Count only this location. */
+                location_id?: string | null;
+                /** @description Low stock: only tracked variants with at most this many available. */
+                max_available?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                };
+            };
+        };
+    };
     list_locations: {
         parameters: {
             query?: never;
@@ -2927,6 +3403,80 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Location"];
                 };
+            };
+        };
+    };
+    delete_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Location"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3312,16 +3862,17 @@ export interface operations {
     list_products: {
         parameters: {
             query?: {
-                limit?: number | null;
-                after?: string | null;
-                status?: null | components["schemas"]["ProductStatus"];
-                /**
-                 * @description Search: full-text (English stemming, websearch syntax: `"exact phrase"`, `-not`, `or`) over
-                 *     title, tags and description, plus case-insensitive substring of title or variant SKU.
-                 */
-                q?: string | null;
-                /** @description Collection handle; results then follow the collection's admin-set position. */
-                collection?: string | null;
+                /** @description 1 to 250, default 50. */
+                limit?: number;
+                /** @description `next` of the previous page (same filters and sort). */
+                after?: string;
+                /** @description Words of the title, tags or description, or part of a title or SKU. */
+                q?: string;
+                status?: components["schemas"]["ProductStatus"];
+                vendor?: string;
+                product_type?: string;
+                tag?: string;
+                sort?: "newest" | "oldest" | "title";
             };
             header?: never;
             path?: never;
@@ -3334,7 +3885,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_Product"];
+                    "application/json": components["schemas"]["ProductList"];
                 };
             };
         };
@@ -3371,6 +3922,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    bulk_edit_products: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEdit"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    product_facets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductFacets"];
+                };
             };
         };
     };
@@ -3445,6 +4048,70 @@ export interface operations {
             };
         };
     };
+    duplicate_product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    arrange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaOrder"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Media"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     upload: {
         parameters: {
             query?: never;
@@ -3490,6 +4157,81 @@ export interface operations {
             };
         };
     };
+    announce_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUpload"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null | components["schemas"]["UploadTicket"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    finish_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishUpload"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Media"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     delete: {
         parameters: {
             query?: never;
@@ -3509,6 +4251,49 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_product_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Grid"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

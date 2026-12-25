@@ -6,7 +6,8 @@ on the Rust CommerceRack API. Synthetic data only (`frontend-v3/e2e/fixtures/cat
 ## Start
 
 ```sh
-git clone https://github.com/fungible-farm/commercerack-backend ../commercerack-backend   # or BACKEND_DIR=…
+git clone --recurse-submodules https://github.com/PromptExecution/ecommerce && cd ecommerce
+just at <branch>   # only to try work that is not merged yet
 just demo          # postgres:17 + mailpit + api + worker (migrate, bootstrap) + seed + storefront, prints URLs
 just demo-down     # stop + drop the demo database and .env.demo (just demo-down keep: keep both)
 ```

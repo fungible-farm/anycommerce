@@ -1,4 +1,4 @@
-# E2E: Vue storefront (frontend-v3) against the Rust API (fungible-farm/commercerack-backend).
+# E2E: Vue storefront (frontend-v3) against the Rust API (the backend submodule of PromptExecution/ecommerce).
 # Every step is a justfile recipe: `BACKEND_DIR=… just e2e` reproduces this locally.
 name: e2e
 

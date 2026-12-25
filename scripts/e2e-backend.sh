@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build + fresh DB + migrate + bootstrap + serve (background) + seed the CommerceRack API for e2e.
-# Env: BACKEND_DIR (../commercerack-backend), CRK_DATABASE_URL (postgres://postgres@127.0.0.1:5432/crk_e2e),
+# Env: BACKEND_DIR (../backend), CRK_DATABASE_URL (postgres://postgres@127.0.0.1:5432/crk_e2e),
 #      E2E_API_PORT (8080, else $PORT), E2E_FIXTURE (frontend-v3/e2e/fixtures/catalog.json),
 #      E2E_STATE_DIR (.e2e), CRK_SMTP_URL (file://$E2E_STATE_DIR/mail: one .eml per message; the e2e
 #      suite reads them). Also starts `commercerack worker` (outbox relay → order emails). Synthetic data only.
@@ -9,7 +9,7 @@
 set -euo pipefail
 fg=false; [ "${1:-}" = --foreground ] && fg=true
 root=$(cd "$(dirname "$0")/.." && pwd)
-backend=$(cd "${BACKEND_DIR:-$root/../commercerack-backend}" && pwd)
+backend=$(cd "${BACKEND_DIR:-$root/../backend}" && pwd)
 export CRK_DATABASE_URL=${CRK_DATABASE_URL:-postgres://postgres@127.0.0.1:5432/crk_e2e}
 port=${E2E_API_PORT:-${PORT:-8080}}
 serve_port=$port; $fg && port=$((port + 1000))
@@ -37,6 +37,7 @@ CRK_OWNER_PASSWORD=$(fx owner.password) "$bin" bootstrap \
   --currency "$(fx shop.currency)" --owner-email "$(fx owner.email)" >/dev/null
 
 # staff SSO: the mock Entra issuer of admin/e2e (asked for its keys only when someone signs in)
+export CRK_MEDIA_STORE=${CRK_MEDIA_STORE:-file://$state/media} # uploaded product images
 export CRK_ENTRA_ISSUER=${CRK_ENTRA_ISSUER-http://localhost:${E2E_IDP_PORT:-9400}}
 export CRK_ENTRA_AUDIENCES=${CRK_ENTRA_AUDIENCES-commercerack-admin}
 echo "▶ serve on $CRK_BIND (log $state/backend.log)"

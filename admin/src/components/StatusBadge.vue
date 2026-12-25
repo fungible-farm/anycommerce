@@ -4,7 +4,7 @@ import { words } from '@/lib/format';
 
 const props = defineProps<{ status: string }>();
 const COLOR: Record<string, 'success' | 'warning' | 'error'> = {
-  paid: 'success', fulfilled: 'success',
+  paid: 'success', fulfilled: 'success', active: 'success',
   pending: 'warning', partially_paid: 'warning', unfulfilled: 'warning', partially_fulfilled: 'warning', authorized: 'warning',
   cancelled: 'error', voided: 'error',
 };

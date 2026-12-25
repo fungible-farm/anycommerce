@@ -175,3 +175,45 @@ pub fn order_actions(status: &str, fulfillment_status: &str) -> JsResult {
         fulfill: check_fulfill(status, fulfillment_status).err(),
     })
 }
+
+// ---------------------------------------------------------------- products (staff)
+
+/// The variant grid after an option edit: `[{options, row}]`, `row` = index of the old row it continues or
+/// `null`. Throws `{message}` for options the server would refuse, and for more variants than it takes.
+#[wasm_bindgen(js_name = regridVariants)]
+pub fn regrid_variants(before: JsValue, rows: JsValue, after: JsValue) -> JsResult {
+    use commercerack_rules::variants::{check_axes, regrid, Axis, MAX_VARIANTS};
+    let bad = |m: String| err(&DomainError::new("invalid_options", m));
+    let after: Vec<Axis> = from_js(after)?;
+    check_axes(&after).map_err(bad)?;
+    // before building them: three long lists multiply into millions
+    let size = after
+        .iter()
+        .fold(1usize, |n, a| n.saturating_mul(a.values.len()));
+    if size > MAX_VARIANTS {
+        return Err(bad(format!(
+            "these options make {size} variants; at most {MAX_VARIANTS}"
+        )));
+    }
+    to_js(&regrid(
+        &from_js::<Vec<Axis>>(before)?,
+        &from_js::<Vec<Vec<String>>>(rows)?,
+        &after,
+    ))
+}
+
+/// Why the server would refuse this grid (`[{options, sku}]`), or `null`.
+#[wasm_bindgen(js_name = checkVariants)]
+pub fn check_variants(options: JsValue, rows: JsValue) -> Result<Option<String>, JsValue> {
+    use commercerack_rules::variants::{validate, Axis, Row};
+    Ok(validate(&from_js::<Vec<Axis>>(options)?, &from_js::<Vec<Row>>(rows)?).err())
+}
+
+/// The price after `{type: "percent", basis_points} | {type: "amount" | "set", minor}`.
+#[wasm_bindgen(js_name = changePrice)]
+pub fn change_price(price_minor: f64, change: JsValue) -> JsResult {
+    #[allow(clippy::cast_possible_truncation)] // prices are far below 2^53
+    let price = price_minor as i64;
+    ok(commercerack_rules::price::change(price, from_js(change)?)
+        .map_err(|m| DomainError::new("invalid_price", m)))
+}
