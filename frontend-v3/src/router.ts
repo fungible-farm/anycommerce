@@ -10,8 +10,6 @@ export const routes = [
   { path: '/orders/:cartId', name: 'order', meta: { title: 'Your order' }, component: () => import('@/views/OrderView.vue'), props: true },
   { path: '/auth/callback', name: 'auth-callback', component: () => import('@/views/AuthCallbackView.vue') },
   { path: '/account', name: 'account', meta: { title: 'Account' }, component: () => import('@/views/AccountView.vue') },
-  // staff only; useful where the admin API is reachable (locally, or an edge that forwards it)
-  { path: '/admin', name: 'admin', meta: { title: 'Orders desk' }, component: () => import('@/views/AdminView.vue') },
   { path: '/:pathMatch(.*)*', name: 'not-found', meta: { title: 'Page not found' }, component: () => import('@/views/NotFoundView.vue') },
 ];
 

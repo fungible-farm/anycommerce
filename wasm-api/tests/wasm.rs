@@ -127,3 +127,19 @@ fn order_amount_due_is_money_or_null() {
         Some("invalid_input")
     );
 }
+
+#[wasm_bindgen_test]
+fn order_actions_say_why_not_or_null() {
+    let a = order_actions("open", "unfulfilled").unwrap();
+    assert!(is_plain_object(&a));
+    assert!(get(&a, "cancel").is_null() && get(&a, "fulfill").is_null());
+    let a = order_actions("open", "fulfilled").unwrap();
+    assert_eq!(
+        get(&a, "cancel").as_string().as_deref(),
+        Some("fulfilled orders cannot be cancelled")
+    );
+    assert_eq!(
+        get(&a, "fulfill").as_string().as_deref(),
+        Some("already fulfilled")
+    );
+}

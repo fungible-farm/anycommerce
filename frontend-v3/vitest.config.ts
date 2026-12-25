@@ -7,7 +7,7 @@ export default mergeConfig(
     test: {
       environment: 'jsdom',
       include: ['src/**/*.test.ts'],
-      setupFiles: ['src/test/wasm-fetch.ts'],
+      setupFiles: ['../wasm-api/js/vitest-setup.mjs'],
     },
   }),
 )

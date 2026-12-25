@@ -1,6 +1,6 @@
 # Admin rebuild plan: Vue on the Rust API
 
-Status: **proposed, waiting for Sir's approval**. No code has been written. Date: 2026-12-25.
+Status: **all six phases approved by Sir on 2026-12-25**. Phase 0 is in review. Merging and publishing stay with Sir.
 
 The admin looks sparse because the current desk uses 5 of the backend's 56 admin endpoints. The backend already covers products, stock, discounts, gift cards, shipping and tax, but nothing shows them. This plan builds a full merchant admin in Vue in six phases (0 to 5), adds 47 endpoints where the backend falls short, and uses the legacy admin as the specification, not as code to convert.
 
@@ -96,7 +96,17 @@ admin/
 wasm-api/           thin wasm layer, shared by the storefront and the admin
 ```
 
-Each feature folder owns its routes, screens and tests. Filters and paging live in the URL, so a view can be bookmarked. The storefront drops its `/admin` page once phase 0 is live.
+Each feature folder owns its routes, screens and tests. Filters and paging live in the URL, so a view can be bookmarked. The storefront no longer has an `/admin` page.
+
+### Publishing it
+
+`just test-admin` builds `admin/dist` (settings: `VITE_SHOP_HANDLE`, `VITE_STAFF_SSO_ISSUER`, `VITE_STAFF_SSO_CLIENT_ID`, `VITE_STAFF_SSO_SCOPE`). The host serves it under `/admin/`, and must:
+
+- answer `/admin` (the registered Microsoft redirect, with `?code&state`) with `admin/index.html` or a redirect to `/admin/` that keeps the query;
+- answer unknown paths under `/admin/` with `admin/index.html`;
+- forward `GET /admin/api/v1/me` and `GET /admin/api/v1/audit-log` besides the calls the desk already used.
+
+⚠️ A store that rebuilds its storefront from this version without also publishing `admin/dist` loses its orders desk.
 
 ### What moves into Rust/wasm
 
@@ -227,8 +237,8 @@ Updated when each phase lands.
 
 | Phase | Status | Backend PR | Frontend PR | Acceptance tests |
 |---|---|---|---|---|
-| Plan | Waiting for approval | | This PR | |
-| 0 Shell and sign-in | Not started | | | 0 of 4 |
+| Plan | Approved 2026-12-25 | | [10](https://github.com/fungible-farm/anycommerce/pull/10) | |
+| 0 Shell and sign-in | In review (draft PRs) | [22](https://github.com/fungible-farm/commercerack-backend/pull/22) | [10](https://github.com/fungible-farm/anycommerce/pull/10) | 4 of 4 |
 | 1 Orders | Not started | | | 0 of 5 |
 | 2 Products, collections, stock | Not started | | | 0 of 5 |
 | 3 Settings and promotions | Not started | | | 0 of 4 |

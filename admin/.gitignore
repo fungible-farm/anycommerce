@@ -1,0 +1,6 @@
+# written by @nuxt/ui/vite (component + composable types)
+/auto-imports.d.ts
+/components.d.ts
+/test-results/
+/playwright-report/
+/.e2e-dist/

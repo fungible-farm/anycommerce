@@ -158,3 +158,20 @@ pub fn checkout_reachable(state: JsValue) -> JsResult {
 pub fn order_amount_due(o: JsValue) -> JsResult {
     ok(order::amount_due(&from_js::<OrderPayment>(o)?))
 }
+
+/// Why staff cannot take each action on an order, `null` when they can. Same code as the server
+/// (`commercerack-rules`), which still has the last word.
+#[derive(Serialize)]
+struct OrderActions {
+    cancel: Option<&'static str>,
+    fulfill: Option<&'static str>,
+}
+
+#[wasm_bindgen(js_name = orderActions)]
+pub fn order_actions(status: &str, fulfillment_status: &str) -> JsResult {
+    use commercerack_rules::order::{check_cancel, check_fulfill};
+    to_js(&OrderActions {
+        cancel: check_cancel(status, fulfillment_status).err(),
+        fulfill: check_fulfill(status, fulfillment_status).err(),
+    })
+}

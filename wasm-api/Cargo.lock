@@ -6,6 +6,7 @@ version = 4
 name = "anycommerce-wasm"
 version = "0.2.0"
 dependencies = [
+ "commercerack-rules",
  "iso_country",
  "iso_currency",
  "js-sys",
@@ -116,6 +117,15 @@ dependencies = [
  "cfg-if",
  "cpufeatures",
  "rand_core",
+]
+
+[[package]]
+name = "commercerack-rules"
+version = "0.1.0"
+source = "git+https://github.com/fungible-farm/commercerack-backend?rev=5d07d956356b712100972abdb85aa77f7e76973f#5d07d956356b712100972abdb85aa77f7e76973f"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

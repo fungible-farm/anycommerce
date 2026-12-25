@@ -36,6 +36,9 @@ CRK_OWNER_PASSWORD=$(fx owner.password) "$bin" bootstrap \
   --handle "$(fx shop.handle)" --name "$(fx shop.name)" --domain "$(fx shop.domain)" \
   --currency "$(fx shop.currency)" --owner-email "$(fx owner.email)" >/dev/null
 
+# staff SSO: the mock Entra issuer of admin/e2e (asked for its keys only when someone signs in)
+export CRK_ENTRA_ISSUER=${CRK_ENTRA_ISSUER-http://localhost:${E2E_IDP_PORT:-9400}}
+export CRK_ENTRA_AUDIENCES=${CRK_ENTRA_AUDIENCES-commercerack-admin}
 echo "▶ serve on $CRK_BIND (log $state/backend.log)"
 RUST_LOG=${RUST_LOG:-warn} nohup "$bin" serve >"$state/backend.log" 2>&1 &
 echo $! >"$state/backend.pid"

@@ -1,5 +1,5 @@
 # CI: build, lint and tests. Every step is a justfile recipe: `just ci-rust`, `just ci-frontend`,
-# `just ci-docker` reproduce CI locally. Storefront×API e2e lives in e2e.yml.
+# `just ci-admin`, `just ci-docker` reproduce CI locally. Storefront×API e2e lives in e2e.yml.
 name: ci
 
 on:
@@ -59,6 +59,27 @@ jobs:
           cache: npm
           cache-dependency-path: frontend-v3/package-lock.json
       - run: just ci-frontend
+
+  admin:
+    name: admin (vitest + vite build + vue-tsc)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasm-api
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just,wasm-pack
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: just ci-admin
 
   docker:
     name: docker image builds + smoke test
