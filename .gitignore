@@ -13,6 +13,4 @@ target/
 frontend-v3/test-results/
 frontend-v3/playwright-report/
 /.env.demo
-/vega/assets/storefront/
-/vega/build/
-/vega/node_modules/
+/vega/app/assets/storefront/

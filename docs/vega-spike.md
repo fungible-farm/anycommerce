@@ -1,26 +1,52 @@
 # Fire TV Vega OS spike — path A (web storefront in the Vega WebView)
 
 Plan reference: `fungible-farm/commercerack-backend` `docs/apple-advanced-commerce.md`, "Vega OS port options", Q24.
-Branch: `claude/vega-spike`. Started 2026-12-25 on an Apple Silicon Mac (macOS, arm64).
+Branch: `claude/vega-spike`. Run 2026-12-25 on an Apple Silicon Mac (macOS, arm64).
+Toolchain: Vega SDK 2.0.15159, Vega CLI 1.4.10, Vega Virtual Device (VVD) aarch64, `vegaWebview` template (React Native 0.83, `@amazon-devices/webview` 4.0.x).
 
 **Question.** Can the existing Vue + Rust/wasm storefront ship on Fire TV as a Vega web app, meaning a React Native for Vega host with the Vega WebView? And can the page reach Amazon IAP through a JS bridge?
 
-**Status.** Part 1 (what can be checked without Amazon's SDK) is done. Part 2 (Vega SDK, Virtual Device, IAP) waits for the owner's approval to install the SDK on the Mac. Nothing in this branch has run on Vega yet.
+**Answer.**
+- **Storefront:** yes. On the Virtual Device the storefront starts, its wasm core loads, and its routes render. The engine is Chromium 144, with wasm, SIMD and threads all supported.
+- **Bridge:** messages pass between the page and the host app in both directions.
+- **IAP:** not answered yet. On the Virtual Device, Amazon's IAP library aborts the app on its first real call. Testing IAP needs Amazon's App Tester, which isn't part of the SDK, plus test items from the Developer Portal.
 
 ## Findings
 
 | Check | Result | Evidence |
 |---|---|---|
-| Vega WebView engine | Chromium per Amazon docs; **version not documented** | [overview-of-webview](https://developer.amazon.com/docs/vega/2.0/overview-of-webview). `assets/probe.html` reports the UA/Chromium version once it runs on the Virtual Device |
-| WebAssembly in the Vega WebView | **Not documented.** Untested on Vega | Probe checks `instantiate`, SIMD, threads |
-| Unsupported in the Vega WebView (docs) | geolocation, file up/download, WebGPU, `window.open`, popups other than `alert()`/`<select>` | same page. The storefront uses none of these, except that the Stripe and OIDC redirect flows need checking |
-| Storefront build, unchanged, from `file://` | **Fails.** Absolute `/assets/…` paths, module scripts with `crossorigin` (CORS blocks them from origin `null`), wasm loaded with `fetch()` (blocked on `file://`), history-mode router | Desktop Chrome 159 headless, `just vega-check` before the change |
-| Storefront `--mode vega` single file, from `file://` | **Boots.** The wasm core loads (inlined as a `data:` URL), and hash routes `#/`, `#/cart`, `#/search` render | Desktop Chrome 159 headless, `just vega-check`. 745 KiB HTML |
-| Storefront API calls from `file://` | **Fail** until `VITE_API_BASE` is set to an absolute https URL. The backend then has to answer CORS for origin `null` | Chrome: `file:///storefront/api/v1/collections` blocked |
-| IAP from the page | **Not tested** (no SDK yet). The bridge is drafted in `vega/spike/App.tsx` | — |
-| IAP on Vega (docs) | `@amazon-devices/keplerscript-appstore-iap-lib ~2.13.0`. The IAP overview says `purchase()` returns `NOT_SUPPORTED` "today". Testing needs App Tester / Appstore DevTest; Live App Testing needs Developer Console items | [vega-iap-overview](https://developer.amazon.com/docs/vega/2.0/vega-iap-overview), [test tools](https://developer.amazon.com/docs/vega/2.0/vega-test-tools-overview) |
+| Vega WebView engine | **Chromium 144.0.7559.246.** UA `Mozilla/5.0 (Linux; Kepler 2.0; AQVV01P …; wv) … Chrome/144.0.7559.246`, brand `kepler_webview` 144 | VVD, `assets/probe.html` |
+| WebAssembly | **Yes.** `instantiate` OK, `instantiateStreaming` present | VVD probe |
+| wasm SIMD / threads | **Yes / yes** (`WebAssembly.validate` of a v128 module and a shared-memory module). `SharedArrayBuffer` is undefined because `file://` is not cross-origin isolated, so threads can't actually be used from `file://` | VVD probe |
+| WebGL2 / WebGL1 | **Yes** (`WebGL 2.0 (OpenGL ES 3.0 Chromium)`) | VVD probe |
+| IndexedDB, localStorage, service worker API, ES modules | **All present / OK** | VVD probe |
+| `fetch()` of a packaged file (`file:///pkg/assets/probe.wasm`) | **Blocked** (`Failed to fetch`), same as desktop Chrome | VVD probe |
+| Page → native bridge (`window.ReactNativeWebView.postMessage` → `onMessage`) | **Works** | VVD: probe JSON received by the host |
+| Native → page (`injectJavaScript`) | **Works** | VVD: injected state reports and hash navigation |
+| Storefront build, unchanged, from `file://` | **Fails.** Absolute `/assets/…` paths, module scripts with `crossorigin` (CORS blocks them from origin `null`), wasm loaded with `fetch()`, history-mode router | Desktop Chrome headless |
+| Storefront `--mode vega` single file, from `file:///pkg/assets/storefront/index.html` | **Boots.** The wasm core loads, `#/` renders the shell, `#/cart` renders "Your cart is empty", and there are no JS errors | VVD: injected state report `mounted: true` |
+| Storefront API calls | `http://` API base → `net::ERR_CLEARTEXT_NOT_PERMITTED`, so cleartext is refused (expected). Not tried yet: an https API base with CORS for origin `null` | VVD `onError` |
+| IAP: `react-native-iap` 16.3.1 on Vega | `initConnection()` → `true`. Then `fetchProducts` **aborts the app (SIGABRT on the JS thread, inside `libkeplerscript-appstore-iap-lib.so`)** | VVD device log (`acr_core_dump`) |
+| IAP: Amazon `PurchasingService.getUserData()` called directly | **Same abort.** So the failure is in Amazon's library or the platform without App Tester, not in `react-native-iap` | VVD device log |
 
-Desktop Chrome is a stand-in for `file://` and CORS behaviour only. It is not the Vega engine. The probe reports desktop Chrome 159 with wasm, SIMD, threads (validate), WebGL2 and IndexedDB all OK; `SharedArrayBuffer` is absent because the page is not cross-origin isolated.
+## IAP details
+
+- **Packages.**
+  - `react-native-iap@16.3.1` has a Vega entry (`index.kepler.ts`).
+  - It wraps `PurchasingService` from `@amazon-devices/keplerscript-appstore-iap-lib`.
+  - Its peer range `~2.13.0` excludes `2.13.0-rn-83`, the build matching the template's RN 0.83, so `vega/app/.npmrc` sets `legacy-peer-deps`.
+  - Its other optional peer, `@amazon-devices/package-manager-lib`, isn't on npm (404) and isn't needed for the build.
+- **Manifest.**
+  - `vega build` adds `/com.amazon.kepler.appstore_iap_lib_2@IAppstoreIapLib_12` to `needs` automatically.
+  - Per [configure-app-tester](https://developer.amazon.com/docs/vega/2.0/configure-app-tester), `manifest.toml` also declares:
+    - `needs.module` `/com.amazon.kepler.appstore.iap.purchase.core@IAppstoreIAPPurchaseCoreService`
+    - `wants.service` `com.amazon.iap.tester.service`
+    - `wants.module` `/com.amazonappstore.iap.tester@IIAPTesterUI`
+  - With or without these entries the abort is the same. The VVD has `com.amazon.iap.core.*` installed but no App Tester.
+- **Next step for IAP.** Install App Tester on the VVD: a `.vpkg` from the Amazon Developer Portal, which needs a developer login. Then push `amazon.sdktester.json` (test SKUs) to `/tmp/scratch/com.amazonappstore.iap.tester/` and rerun with `probe.html?autoiap=1`.
+- **Docs to watch.**
+  - The [IAP overview](https://developer.amazon.com/docs/vega/2.0/vega-iap-overview) says `purchase()` returns `NOT_SUPPORTED` "today".
+  - Appstore DevTest needs IAP items submitted and live in the Developer Console.
 
 ## What changed in the storefront
 
@@ -28,43 +54,54 @@ These are opt-in. The default build is unchanged: 91/91 vitest pass, and `npm ru
 
 - `vite build --mode vega` (`frontend-v3/.env.vega`):
   - sets `base: './'`
-  - runs [`vite-plugin-singlefile`](https://github.com/richardtallent/vite-plugin-singlefile) (MIT, dev dependency), which inlines the JS and CSS into one `dist-vega/index.html`
+  - runs [`vite-plugin-singlefile`](https://github.com/richardtallent/vite-plugin-singlefile) (MIT, dev dependency), which inlines the JS and CSS into one `dist-vega/index.html` of 762.6 kB
   - inlines the `.wasm` as a `data:application/wasm;base64` URL, which `vite-plugin-wasm` instantiates directly
-  - `just vega-web` fails if any `./assets/` reference is left
-- This replaced the first-cut `scripts/inline-html.mjs` (commit `0bb4410`). Output is the same: 762.6 kB against 763.2 kB, and the same `file://` boot result.
-- `VITE_ROUTER=hash` switches to hash-mode history. `VITE_API_BASE` sets an absolute API base. Both env vars are typed in `env.d.ts`.
+- `VITE_ROUTER=hash` switches to hash-mode history. `VITE_API_BASE` sets an absolute API base. Both are typed in `env.d.ts`.
 - `vitest.config.ts` now calls the vite config function, since `vite.config.ts` became mode-aware.
 
-## Vega host app
+## Vega host app (`vega/app`)
 
-`vega/` holds the parts that don't need the SDK:
+Generated with `vega project generate --template vegaWebview` and then adapted:
 
-- `assets/probe.html`: capability probe. It reports the UA and Chromium version, wasm instantiate, SIMD and threads via `validate`, `SharedArrayBuffer`/`crossOriginIsolated`, WebGL1/2, IndexedDB, localStorage, https fetch, and `file://` fetch of `probe.wasm`. It posts the results as JSON through `window.ReactNativeWebView.postMessage`. It also has buttons for IAP `getProducts`/`purchase` (`?sku=` override).
-- `spike/App.tsx`: **draft** host. It loads the probe, the `file://` storefront, or an https URL in `@amazon-devices/webview`, and logs the probe JSON. It maps `iap.getProducts` and `iap.purchase` to `react-native-iap` and injects `window.__iapResult(...)` back into the page. To be merged into the app that `vega project generate --template vegaWebview` creates.
-- `spike/manifest.additions.toml`: the WebView renderer service. IAP manifest entries are to be taken from the IAP lib docs (not guessed).
+- `src/App.tsx`:
+  - loads `SOURCE_URI` (from `src/source.ts`) in the Vega WebView
+  - captures page errors before content loads
+  - logs every page message on screen
+  - forwards `iap.*` messages to `src/iap.ts` and injects `window.__iapResult(...)` back into the page
+  - after load, injects a state reporter: mounted, visible text, errors
+- `src/iap.ts`: `react-native-iap` `initConnection` / `fetchProducts` / `requestPurchase` (`request.google.skus`), plus a direct `PurchasingService.getUserData` used to isolate the abort.
+- `src/source.ts`:
+  - `SOURCE_URI`: probe, storefront, or an https URL
+  - `REPORT_URL`: spike-only. The host POSTs each log line to `http://10.0.2.2:8787/report`, which reaches the Mac's loopback from the VVD. It's needed because neither `console` output nor `screenshooter` could be read back reliably. Set it to `''` to disable.
+- `assets/probe.html`: the capability probe. `?autoiap=1` fires `iap.userData`, `iap.getProducts` and `iap.purchase` in turn; `?sku=` overrides the test SKU.
 
-Just recipes:
+Just recipes (run `source ~/vega/env` first):
 
-- `vega-web`: builds the single-file storefront into `vega/assets/storefront/`.
-- `vega-check`: runs the desktop-Chrome `file://` check.
-- `vega-build` and `vega-run`: guarded, they need the SDK and the generated app.
+- `vega-web`: builds the single-file storefront into `vega/app/assets/storefront/`.
+- `vega-check`: runs the probe and storefront from `file://` in desktop Chrome, as a stand-in.
+- `vega-build`: `npm run build:app` in `vega/app`.
+- `vega-run`: starts the VVD if it's down, then installs and launches the app.
 
-## Part 2 — steps once the SDK is approved
+To collect results, run a loopback HTTP listener on `127.0.0.1:8787` that appends POST bodies to a file. Any 20-line Python `http.server` will do.
 
-1. Install the SDK as on [install-vega-sdk](https://developer.amazon.com/docs/vega/2.0/install-vega-sdk):
-   - Rosetta 2
-   - `brew install binutils coreutils gawk findutils grep jq lz4 gnu-sed watchman`
-   - `curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh | bash`. The installer edits shell profiles; back them up first.
-2. `vega project generate --template vegaWebview --name anycommerce --packageId com.fungiblefarm.anycommerce.vega --outputDir vega/app`. Then `vega project update-manifest --os-min 2.0 --os-version 2.0`, and merge `spike/*`.
-3. Run `just vega-run`. Record the probe JSON (Chromium version, wasm, SIMD, threads) in the table above.
-4. Switch `SOURCE` to `storefront` and to an https staging URL; note boot, wasm and API behaviour for each.
-5. Try IAP `getProducts` and `purchase` on the Virtual Device. Record the exact error (expect `NOT_SUPPORTED` or `FAILED`) and the App Tester / DevTest setup it needs.
+## Go / no-go
 
-## Go / no-go (provisional)
+- **Path A: GO for browsing, cart and checkout UI.**
+  - On the VVD the Vega WebView is a current Chromium (144) with wasm, SIMD and WebGL2.
+  - The `--mode vega` storefront starts from packaged files with its Rust core.
+  - R1 (does the Vega browser run wasm?) is closed.
+  - Path B (RN + Rust Turbo Module) is not needed for the storefront.
+- **R2, API origin. Open.** Production needs either:
+  - an https `VITE_API_BASE` with the backend allowing CORS for origin `null`, or
+  - the storefront loaded from an https origin, which also gives OIDC and Stripe redirects a real origin.
 
-- **Path A looks viable for browsing and cart:** the storefront runs fully self-contained from `file://` once built with `--mode vega`. The open risks are:
-  - **R1:** whether the Vega Chromium supports wasm at all. This is undocumented, and if it doesn't, path A is dead.
-  - **R2:** API origin. Either the backend allows CORS for origin `null`, or the page loads from an https origin instead of `file://`. The https route also gives a real origin for OIDC and Stripe.
-  - **R3:** IAP. The docs say `purchase()` is `NOT_SUPPORTED` today, so payments on Fire TV may need to wait, whichever path we take.
-- **Fall back to path B** (RN for Vega UI + Rust core as a C++ Turbo Module) only if R1 fails. IAP is the same bridge problem on either path.
-- **Needs a real Fire TV Stick 4K Select:** performance of a 745 KiB single file plus 400 KB of wasm on device hardware, D-pad focus navigation in the Vue UI (WebView spatial navigation), and Live App Testing for IAP.
+  Cleartext http is refused.
+- **R3, IAP. Blocked.**
+  - The bridge itself works.
+  - Amazon's IAP library aborts on the VVD without App Tester.
+  - The docs say `purchase()` is `NOT_SUPPORTED` today.
+  - This is the same on path B: IAP is an Amazon platform dependency, not a web-vs-native question.
+- **Still needs a real Fire TV Stick 4K Select:**
+  - performance of 762 kB of HTML plus the wasm core on device hardware
+  - D-pad focus and spatial navigation through the Vue UI
+  - IAP with App Tester or Live App Testing

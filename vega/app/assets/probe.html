@@ -69,15 +69,16 @@
     return r;
   }
 
+  var SKU = (new URLSearchParams(location.search)).get('sku') || 'com.fungiblefarm.anycommerce.test_consumable';
   var out = document.getElementById('out');
-  run().then(function (r) { post(r); out.textContent = JSON.stringify(r, null, 2); },
+  run().then(function (r) { post(r); out.textContent = JSON.stringify(r, null, 2);
+               if (/[?&]autoiap=1/.test(location.search)) { setTimeout(function () { post({ type: 'iap.userData' }); }, 2000); setTimeout(function () { post({ type: 'iap.getProducts', skus: [SKU] }); }, 8000); setTimeout(function () { post({ type: 'iap.purchase', sku: SKU }); }, 14000); } },
              function (e) { out.textContent = 'probe failed: ' + e; post({ type: 'probe', error: String(e) }); });
 
   // IAP bridge: native injects window.__iapResult(json) after calling react-native-iap.
   window.__iapResult = function (res) {
     document.getElementById('iap').textContent = 'IAP → ' + JSON.stringify(res, null, 2);
   };
-  var SKU = (new URLSearchParams(location.search)).get('sku') || 'com.fungiblefarm.anycommerce.test_consumable';
   document.getElementById('b-products').onclick = function () { post({ type: 'iap.getProducts', skus: [SKU] }); };
   document.getElementById('b-purchase').onclick = function () { post({ type: 'iap.purchase', sku: SKU }); };
 })();
