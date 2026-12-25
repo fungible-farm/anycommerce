@@ -28,9 +28,10 @@ These are opt-in. The default build is unchanged: 91/91 vitest pass, and `npm ru
 
 - `vite build --mode vega` (`frontend-v3/.env.vega`):
   - sets `base: './'`
-  - inlines all assets, including the `.wasm`
-  - builds a single JS chunk into `dist-vega/`
-- `scripts/inline-html.mjs` inlines the JS and CSS into one `index.html`. It fails if any external asset or `.wasm` file is left.
+  - runs [`vite-plugin-singlefile`](https://github.com/richardtallent/vite-plugin-singlefile) (MIT, dev dependency), which inlines the JS and CSS into one `dist-vega/index.html`
+  - inlines the `.wasm` as a `data:application/wasm;base64` URL, which `vite-plugin-wasm` instantiates directly
+  - `just vega-web` fails if any `./assets/` reference is left
+- This replaced the first-cut `scripts/inline-html.mjs` (commit `0bb4410`). Output is the same: 762.6 kB against 763.2 kB, and the same `file://` boot result.
 - `VITE_ROUTER=hash` switches to hash-mode history. `VITE_API_BASE` sets an absolute API base. Both env vars are typed in `env.d.ts`.
 - `vitest.config.ts` now calls the vite config function, since `vite.config.ts` became mode-aware.
 

@@ -284,8 +284,8 @@ demo-native: build-wasm e2e-backend
 [group('vega')]
 vega-web: build-wasm
     cd frontend-v3 && ([ -d node_modules ] || npm ci) && npx vite build --mode vega
-    cd frontend-v3 && node scripts/inline-html.mjs dist-vega dist-vega/index.inline.html
-    mkdir -p vega/assets/storefront && cp frontend-v3/dist-vega/index.inline.html vega/assets/storefront/index.html
+    @! grep -qE '(src|href)="\./assets/' frontend-v3/dist-vega/index.html || { echo "dist-vega/index.html still references ./assets"; exit 1; }
+    mkdir -p vega/assets/storefront && cp frontend-v3/dist-vega/index.html frontend-v3/dist-vega/vite.svg vega/assets/storefront/
 
 # probe + single-file storefront from file:// in desktop Chrome (stand-in, not the Vega engine)
 [group('vega')]
