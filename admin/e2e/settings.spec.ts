@@ -25,6 +25,8 @@ const pick = async (page: Page, label: string, option: string) => {
 const open = async (page: Page, tab: string) => {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: tab }).click();
+  await expect(page).toHaveURL(new RegExp(`/settings/${tab.toLowerCase()}$`)); // the Shop page has fields of the same names
+  await expect(page.getByRole('heading', { name: 'Shop', exact: true })).toHaveCount(0);
 };
 const dollars = (minor: number) => (minor / 100).toFixed(2);
 
