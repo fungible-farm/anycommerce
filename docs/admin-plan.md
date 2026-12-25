@@ -1,6 +1,6 @@
 # Admin rebuild plan: Vue on the Rust API
 
-Status: **all six phases approved by Sir on 2026-12-25**. Phases 0 to 4 are in review. Merging and publishing stay with Sir.
+Status: **all six phases approved by Sir on 2026-12-25**. Phases 0 to 5 are in review. Merging and publishing stay with Sir.
 
 The admin looks sparse because the current desk uses 5 of the backend's 56 admin endpoints. The backend already covers products, stock, discounts, gift cards, shipping and tax, but nothing shows them. This plan builds a full merchant admin in Vue in six phases (0 to 5), adds 47 endpoints where the backend falls short, and uses the legacy admin as the specification, not as code to convert.
 
@@ -112,7 +112,9 @@ Each feature folder owns its routes, screens and tests. Filters and paging live 
   with keys under `uploads/` expiring after a day;
 - for phase 3, also forward `PATCH /admin/api/v1/shop` and, under `/admin/api/v1/`: `staff`, `api-keys`, `domains`,
   `email-templates`, `payment-providers`, `shipping_zones`, `shipping_rates`, `tax_rates`, `discount_codes`, `gift_cards`;
-- for phase 4, also forward the calls under `/admin/api/v1/customers` (with `addresses` and `notes`).
+- for phase 4, also forward the calls under `/admin/api/v1/customers` (with `addresses` and `notes`);
+- for phase 5, also forward, under `/admin/api/v1/`: `reports` (`sales`, `products`, `stock`, `discounts`), `exports/{dataset}`
+  and `imports` (with `{id}` and `{id}/run`), and let request bodies of 4 MB through.
 
 ⚠️ A store that rebuilds its storefront from this version without also publishing `admin/dist` loses its orders desk.
 
@@ -188,8 +190,9 @@ Each phase is one backend PR and one frontend PR. Tests are written first. A pha
 
 ### Phase 5: Dashboard, reports and CSV
 
-- Build: home dashboard, sales, product, stock and discount reports, CSV import and export for products, stock, customers and orders, job list.
-- New endpoints (9): four reports, start an export, check an import, run an import, list jobs, read a job.
+- Build: home dashboard, sales, product, stock and discount reports, CSV import and export for products, stock, customers and orders, list of imports.
+- New endpoints (9): four reports, export a page of rows, check an import, run an import, list imports, read an import.
+- Changed while building: an export is read page by page and put together in the browser, not stored as a job. No file with customer data stays on the server. An import is a job: it continues in the background worker when the page is closed.
 - Accept when:
   - Report totals equal the sum of the test orders, including refunds, in the shop's time zone.
   - An export imported again changes nothing.
@@ -205,7 +208,7 @@ These are estimates, not measurements. Hours are my working time, including CI r
 | 0 Shell and sign-in | Medium | 2–3 |
 | 1 Orders | Large | 3–4 |
 | 2 Products, collections, stock | Large | 3–4 |
-| 3 Settings and promotions | In review (draft PRs) | [25](https://github.com/fungible-farm/commercerack-backend/pull/25) | [13](https://github.com/fungible-farm/anycommerce/pull/13) | 4 of 4 |
+| 3 Settings and promotions | Medium | 2–3 |
 | 4 Customers | Small | 1–2 |
 | 5 Dashboard, reports, CSV | Large | 3–4 |
 | Total | | 14–20 |
@@ -251,4 +254,4 @@ Updated when each phase lands.
 | 2 Products, collections, stock | In review (draft PRs) | [24](https://github.com/fungible-farm/commercerack-backend/pull/24) | [12](https://github.com/fungible-farm/anycommerce/pull/12) | 5 of 5 (direct upload against a local folder, not a real R2 bucket) |
 | 3 Settings and promotions | In review (draft PRs) | [25](https://github.com/fungible-farm/commercerack-backend/pull/25) | [13](https://github.com/fungible-farm/anycommerce/pull/13) | 4 of 4 |
 | 4 Customers | In review (draft PRs) | [26](https://github.com/fungible-farm/commercerack-backend/pull/26) | [14](https://github.com/fungible-farm/anycommerce/pull/14) | 2 of 2 |
-| 5 Dashboard, reports, CSV | Not started | | | 0 of 4 |
+| 5 Dashboard, reports, CSV | In review (draft PRs) | [27](https://github.com/fungible-farm/commercerack-backend/pull/27) | FRONTPR | 4 of 4 |

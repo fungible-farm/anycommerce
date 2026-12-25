@@ -57,5 +57,21 @@ export const estimateDelivery = (
   taxes: Schemas['TaxRate'][],
 ): Estimate[] => core.estimateDelivery(basket, zones, rates, taxes);
 
+// ---- CSV files
+
+export interface Sheet {
+  /** Rows in the file. */
+  rows: number;
+  /** Rows, or products, that an import would apply. */
+  units: number;
+  errors: Schemas['RowError'][];
+  /** Columns that mean nothing for these files. */
+  ignored: string[];
+}
+/** What the server will find in a file. Throws `{message}` when it cannot be used at all. */
+export const checkSheet = (dataset: Schemas['Dataset'], csv: string, currency: string): Sheet => core.checkSheet(dataset, csv, currency);
+/** Rows as a CSV file; text that a spreadsheet would run as a formula stays text. */
+export const writeSheet = (rows: string[][]): string => core.writeSheet(rows);
+
 /** Message of what the wasm core throws: a plain object, not an `Error`. */
 export const problemOf = (e: unknown): string => (e as { message?: string } | null)?.message ?? String(e);

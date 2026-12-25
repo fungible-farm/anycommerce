@@ -236,3 +236,41 @@ pub fn estimate_delivery(
     )
     .map_err(|m| DomainError::new("invalid_basket", m)))
 }
+
+// ---------------------------------------------------------------- CSV files (staff)
+
+/// A CSV file as the server will read it: `{rows, units, errors: [{line, column, message}], ignored}`,
+/// `units` = rows or products an import would apply. Throws `{message}` when the file cannot be used.
+#[derive(Serialize)]
+struct Sheet {
+    rows: usize,
+    units: usize,
+    errors: Vec<commercerack_rules::sheet::RowError>,
+    ignored: Vec<String>,
+}
+
+#[wasm_bindgen(js_name = checkSheet)]
+pub fn check_sheet(dataset: &str, csv: &str, currency: &str) -> JsResult {
+    use commercerack_rules::sheet::{check, Dataset};
+    let bad = |m: String| DomainError::new("invalid_file", m);
+    ok((|| {
+        let dataset = Dataset::parse(dataset).ok_or_else(|| bad(format!("no {dataset} files")))?;
+        let c = check(dataset, csv, money::exponent(currency)?).map_err(bad)?;
+        Ok(Sheet {
+            rows: c.rows,
+            units: c.units.len(),
+            errors: c.errors,
+            ignored: c.ignored,
+        })
+    })())
+}
+
+/// Rows of text cells as a CSV file that no spreadsheet runs as formulas.
+#[wasm_bindgen(js_name = writeSheet)]
+pub fn write_sheet(rows: JsValue) -> Result<String, JsValue> {
+    use commercerack_rules::sheet::{line, text};
+    Ok(from_js::<Vec<Vec<String>>>(rows)?
+        .iter()
+        .map(|r| line(&r.iter().map(|c| text(c)).collect::<Vec<_>>()))
+        .collect())
+}

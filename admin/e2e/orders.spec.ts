@@ -1,6 +1,6 @@
 // Phase 1 acceptance (docs/admin-plan.md). A card refund reaching the provider once is proven in the backend
 // (`card_refund_reaches_stripe_once_…`): this environment has no Stripe.
-import { accessible, direct, expect, payOffline, placeOrder, shop, stock, test } from './fixtures';
+import { accessible, direct, expect, openOrders, payOffline, placeOrder, shop, stock, test } from './fixtures';
 
 const alice = { email: 'alice@corp.test', role: 'Commerce.Admin' } as const;
 const sku: string = shop.products[0].variants[0].sku;
@@ -9,6 +9,7 @@ test('an order is found by number, email and SKU, and the view can be saved', as
   const email = `find-${Date.now()}@example.com`;
   const o = await placeOrder(email);
   await signIn(alice);
+  await openOrders(page);
   const link = page.getByRole('link', { name: `#${o.number}` });
   const search = page.getByLabel('Search');
   for (const text of [String(o.number), `#${o.number}`, email.toUpperCase(), sku.toLowerCase()]) {
@@ -38,6 +39,7 @@ test('an order is found by number, email and SKU, and the view can be saved', as
 test('one of three items ships, then the rest; notes and tags stay on the desk', async ({ page, signIn }) => {
   const o = await placeOrder('parts@example.com', 3);
   await signIn(alice);
+  await openOrders(page);
   await page.getByRole('link', { name: `#${o.number}` }).click();
   const status = page.getByTestId('order-status');
   await page.getByLabel(/^Quantity of .* to ship$/).fill('1');
@@ -69,6 +71,7 @@ test('one of three items ships, then the rest; notes and tags stay on the desk',
 test('a refund cannot exceed what was paid, counts once, and restocks', async ({ page, signIn }) => {
   const o = await placeOrder('refund@example.com', 2);
   await signIn(alice);
+  await openOrders(page);
   await page.getByRole('link', { name: `#${o.number}` }).click();
   await expect(page.getByRole('region', { name: 'Refund', exact: true })).toHaveCount(0);
   const total = await page.evaluate(
@@ -104,6 +107,7 @@ test('25 orders ship together, and the one that cannot is named', async ({ page,
   test.slow();
   const email = `bulk-${Date.now()}@example.com`;
   await signIn(alice);
+  await openOrders(page);
   await expect(page.getByTestId('me-name')).toBeVisible();
   await stock(page, 100);
   const placed: { id: string; number: number }[] = [];
@@ -131,6 +135,7 @@ test('25 orders ship together, and the one that cannot is named', async ({ page,
 test('address, email, confirmation and paper', async ({ page, signIn }) => {
   const o = await placeOrder('typo@example.con');
   await signIn(alice);
+  await openOrders(page);
   await page.getByRole('link', { name: `#${o.number}` }).click();
   const customer = page.getByRole('region', { name: 'Customer' });
   await customer.getByRole('button', { name: 'Edit' }).click();
@@ -161,6 +166,7 @@ test('address, email, confirmation and paper', async ({ page, signIn }) => {
 test('staff can ship but not refund or cancel', async ({ page, signIn }) => {
   const o = await placeOrder('staff@example.com');
   await signIn(alice);
+  await openOrders(page);
   await expect(page.getByTestId('me-name')).toBeVisible();
   await payOffline(page, o.id, 100);
   await page.getByRole('button', { name: 'Sign out' }).click();

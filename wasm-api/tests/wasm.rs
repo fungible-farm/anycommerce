@@ -230,3 +230,23 @@ fn delivery_is_estimated_with_the_server_rules() {
     assert_eq!(total(&au.replace("4000", "5000")), Some(5500.0)); // free post
     assert_eq!(total(&au.replace("AU", "NZ")), Some(4000.0)); // nothing ships there, no tax
 }
+
+#[wasm_bindgen_test]
+fn files_are_checked_by_the_server_rules() {
+    let file = "handle,price,x\ntea,1.50,\nmug,1.505,\n";
+    let c = check_sheet("products", file, "USD").unwrap();
+    assert_eq!(get(&c, "rows").as_f64(), Some(2.0));
+    assert_eq!(get(&c, "units").as_f64(), Some(1.0));
+    let e = Array::from(&get(&c, "errors")).get(0);
+    assert_eq!(get(&e, "line").as_f64(), Some(3.0));
+    assert_eq!(get(&e, "column").as_string().as_deref(), Some("price"));
+    assert_eq!(Array::from(&get(&c, "ignored")).length(), 1);
+    let refused = check_sheet("products", "title\n", "USD").unwrap_err();
+    assert_eq!(
+        get(&refused, "message").as_string().as_deref(),
+        Some("the column handle is missing")
+    );
+
+    let csv = write_sheet(json(r#"[["Name","Net"],["=1+1, \"x\"","5.00"]]"#)).unwrap();
+    assert_eq!(csv, "Name,Net\n\"'=1+1, \"\"x\"\"\",5.00\n");
+}

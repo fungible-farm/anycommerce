@@ -56,5 +56,5 @@ it('never sends a signed-in person to another site', async () => {
   for (const [i, v] of ['lma0', 'o@x.test', 'pw'].entries()) await w.findAll('input')[i]!.setValue(v);
   await w.get('form').trigger('submit');
   await flushPromises();
-  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/orders'));
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/home'));
 });
