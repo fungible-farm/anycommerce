@@ -17,7 +17,11 @@ const from = computed(() => props.product.variants[0]?.price);
 </template>
 
 <style scoped>
-.product-card { display: block; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; background: #fff; color: inherit; text-decoration: none; }
-img { display: block; width: 100%; height: auto; border-radius: 4px; }
-.price { color: #2e7d32; font-weight: bold; }
+.product-card {
+  display: block; height: 100%; padding: 0.75rem; color: inherit; text-decoration: none; background: var(--surface);
+  border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.product-card:hover h3 { text-decoration: underline; }
+h3 { font-size: 1.15rem; margin: 0.75rem 0 0.25rem; }
+img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--image); border-radius: calc(var(--radius) / 2); }
 </style>

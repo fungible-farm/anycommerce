@@ -44,7 +44,7 @@ watch(
 </script>
 
 <template>
-  <section class="checkout">
+  <section class="narrow">
     <h1>Checkout</h1>
     <ol class="steps" data-testid="checkout-steps">
       <li v-for="s in steps" :key="s.step" :aria-current="checkout.step === s.step ? 'step' : undefined">
@@ -86,6 +86,7 @@ watch(
 </template>
 
 <style scoped>
-.steps { display: flex; gap: 1.5rem; list-style: none; padding: 0; }
-.steps [aria-current='step'] { font-weight: bold; }
+.steps { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; align-items: baseline; list-style: none; margin: 0 0 1rem; padding: 0; color: var(--muted); }
+.steps button { margin: 0; }
+.steps [aria-current='step'] { font-weight: 700; color: var(--ink); }
 </style>

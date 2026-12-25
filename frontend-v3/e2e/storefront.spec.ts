@@ -81,7 +81,7 @@ test('browse collection → product → add to cart → cart shows line and subt
 
   await page.getByTestId('product-card').filter({ hasText: dispenser.title }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(dispenser.title);
-  await page.getByLabel('Variant').selectOption({ label: large.title });
+  await page.getByLabel(dispenser.options[0].name).selectOption({ label: large.title });
   await expect(page.getByTestId('product-price')).toHaveText(usd(large.price_minor));
   await page.getByLabel('Quantity').fill('2');
   await page.getByRole('button', { name: 'Add to cart' }).click();
@@ -98,14 +98,14 @@ test('browse collection → product → add to cart → cart shows line and subt
 
 test('quantity rules run in the wasm core: stock limits and sold-out variants', async ({ page }) => {
   await page.goto(`/products/${dispenser.handle}`);
-  await page.getByLabel('Variant').selectOption({ label: large.title });
+  await page.getByLabel(dispenser.options[0].name).selectOption({ label: large.title });
   await page.getByLabel('Quantity').fill(String(large.inventory_quantity + 1));
   await page.getByRole('button', { name: 'Add to cart' }).click();
   await expect(page.getByRole('alert')).toHaveText(`Only ${large.inventory_quantity} available`);
   await expect(page).toHaveURL(/\/products\//);
 
   await page.goto(`/products/${rope.handle}`);
-  await page.getByLabel('Variant').selectOption({ label: 'Blue' });
+  await page.getByLabel(rope.options[0].name).selectOption({ label: 'Blue' });
   await expect(page.getByTestId('stock')).toHaveText('Sold out');
   await page.getByRole('button', { name: 'Add to cart' }).click();
   await expect(page.getByRole('alert')).toHaveText('Sold out');

@@ -30,8 +30,3 @@ const nonZero = (m?: { amount_minor: number } | null) => !!m && m.amount_minor !
     </template>
   </dl>
 </template>
-
-<style scoped>
-.totals { display: grid; grid-template-columns: max-content max-content; gap: 0.25rem 2rem; }
-dd { margin: 0; text-align: right; }
-</style>

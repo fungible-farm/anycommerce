@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
+import { loadFailed } from '@/lib/page';
 import { useRoute, useRouter } from 'vue-router';
 import { useCartStore } from '@/stores/cart';
 import { stripeKey, useCheckoutStore } from '@/stores/checkout';
@@ -14,6 +15,9 @@ const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
 const q = ref('');
+// the box shows the search on screen, also after opening a shared link or going back
+watch(() => route.query.q, (v) => (q.value = typeof v === 'string' ? v : ''), { immediate: true });
+const reload = () => location.reload();
 
 onMounted(() => {
   cart.load();
@@ -27,6 +31,7 @@ function search() {
 
 <template>
   <div class="app">
+    <a href="#main" class="skip">Skip to content</a>
     <header>
       <RouterLink to="/" class="brand">{{ shopName }}</RouterLink>
       <form role="search" @submit.prevent="search">
@@ -40,7 +45,7 @@ function search() {
         </template>
         <button v-else type="button" data-testid="sign-in" @click="auth.signIn(route.fullPath)">Sign in</button>
       </span>
-      <RouterLink to="/cart" data-testid="cart-link">Cart (<span data-testid="cart-count">{{ cart.itemCount }}</span>)</RouterLink>
+      <RouterLink to="/cart" class="cart-link" data-testid="cart-link">Cart (<span data-testid="cart-count">{{ cart.itemCount }}</span>)</RouterLink>
     </header>
     <p v-if="checkout.pendingOrder && route.name !== 'order'" class="pending-order" data-testid="pending-order">
       Order #{{ checkout.pendingOrder.number }} is awaiting payment.
@@ -48,21 +53,18 @@ function search() {
         {{ stripeKey() ? 'View and pay' : 'View order' }}</RouterLink>
     </p>
     <p v-if="notice" class="notice" data-testid="notice">{{ notice }}</p>
-    <main class="container">
-      <RouterView />
+    <main id="main" class="container">
+      <section v-if="loadFailed" role="alert" data-testid="load-failed">
+        <h1>This page didn't load</h1>
+        <p>Check your connection, then try again.</p>
+        <button type="button" @click="reload">Try again</button>
+      </section>
+      <RouterView v-else />
     </main>
+    <footer>
+      <span>{{ shopName }}</span>
+      <span v-if="notice">{{ notice }}</span>
+    </footer>
   </div>
 </template>
 
-<style>
-* { box-sizing: border-box; }
-body { font-family: system-ui, sans-serif; margin: 0; color: #222; background: #fafafa; }
-header { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: 1rem 2rem; background: #333; }
-header a { color: #fff; text-decoration: none; }
-.brand { font-weight: bold; font-size: 1.25rem; }
-.container { max-width: 1000px; margin: 0 auto; padding: 2rem; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; list-style: none; padding: 0; }
-.error { color: #b00020; }
-.notice { margin: 0; padding: 0.5rem 2rem; background: #e3f0ff; text-align: center; }
-.pending-order { margin: 0; padding: 0.5rem 2rem; background: #fff4d6; }
-</style>

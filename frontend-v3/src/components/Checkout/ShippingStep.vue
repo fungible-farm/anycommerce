@@ -38,6 +38,6 @@ watch(
 </template>
 
 <style scoped>
-.rate { display: block; margin: 0.5rem 0; }
-fieldset { border: 0; padding: 0; }
+.rate { display: flex; gap: 0.5rem; align-items: center; min-height: 2.75rem; }
+fieldset { border: 0; margin: 0; padding: 0; }
 </style>

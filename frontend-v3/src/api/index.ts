@@ -52,7 +52,7 @@ export class ApiClient {
     this.fetchFn = opts.fetch ?? ((...a) => globalThis.fetch(...a));
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  protected async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'X-Shop-Domain': this.shopDomain,

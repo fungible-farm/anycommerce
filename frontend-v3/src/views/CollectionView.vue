@@ -3,6 +3,7 @@ import { ref, watch } from 'vue';
 import { api, ApiError } from '@/api';
 import type { CollectionDetail, Product } from '@/types';
 import ProductCard from '@/components/Product/ProductCard.vue';
+import { setTitle } from '@/lib/page';
 import NotFoundView from './NotFoundView.vue';
 
 const props = defineProps<{ handle: string }>();
@@ -21,6 +22,7 @@ watch(
       // one call: the collection embeds its first page of products, in collection order
       const c = await api.collectionGet(handle);
       collection.value = c;
+      setTitle(c.title);
       products.value = c.products;
       next.value = c.products_next;
     } catch (e) {
@@ -43,7 +45,7 @@ async function loadMore() {
   <NotFoundView v-if="notFound" what="Collection" />
   <section v-else-if="collection">
     <h1>{{ collection.title }}</h1>
-    <p>{{ collection.description }}</p>
+    <p v-if="collection.description">{{ collection.description }}</p>
     <ul class="grid">
       <li v-for="p in products" :key="p.id"><ProductCard :product="p" /></li>
     </ul>
