@@ -82,7 +82,7 @@ test('a discount code works at checkout and stops at its limit', async ({ page, 
   await signIn(alice);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Discounts' }).click();
   await page.getByRole('link', { name: 'New discount' }).click();
-  await page.getByLabel('Code').fill(code);
+  await page.getByRole('textbox', { name: 'Code' }).fill(code);
   await page.getByLabel('Percent off').fill('12.5');
   await page.getByLabel('Uses in total').fill('1');
   await accessible(page);
