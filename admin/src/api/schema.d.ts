@@ -345,7 +345,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change tags, email or shipping address. */
+        patch: operations["update_order"];
         trace?: never;
     };
     "/admin/api/v1/orders/{id}/cancel": {
@@ -364,6 +365,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/v1/orders/{id}/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the money of an authorized card payment. */
+        post: operations["capture_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/orders/{id}/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the customer an email again. */
+        post: operations["resend_order_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/v1/orders/{id}/fulfill": {
         parameters: {
             query?: never;
@@ -373,7 +408,61 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Ship everything that is left; `/fulfillments` ships single lines. */
         post: operations["fulfill_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/orders/{id}/fulfillments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ship some or all lines. Send your own `id`: a repeated request then ships once. */
+        post: operations["ship_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/orders/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_order_note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/orders/{id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund part or all of what was paid. The answer lists the refund as `succeeded`, `pending` (the provider
+         *     did not confirm; retried automatically) or `failed` with the reason. Repeating the same `id` is safe.
+         */
+        post: operations["refund_order"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1421,6 +1510,15 @@ export interface components {
         FulfillOrder: {
             tracking?: string | null;
         };
+        Fulfillment: {
+            carrier?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            lines: components["schemas"]["ShippedLine"][];
+            tracking?: string | null;
+        };
         GiftCard: {
             active: boolean;
             balance: components["schemas"]["Money"];
@@ -1533,6 +1631,14 @@ export interface components {
              */
             currency: string;
         };
+        /** @description What an order's page shows about its money. */
+        MoneySide: {
+            /** @description A card is authorized and waits to be captured. */
+            capturable: boolean;
+            refundable: components["schemas"]["Refundable"];
+            /** @description Oldest first. Refunds made in the provider's own dashboard appear only on the timeline. */
+            refunds: components["schemas"]["Refund"][];
+        };
         NewAddress: components["schemas"]["Address"] & {
             is_default?: boolean;
         };
@@ -1542,6 +1648,33 @@ export interface components {
         };
         NewLocation: {
             name: string;
+        };
+        NewNote: {
+            /** @description 1 to 5000 characters. Never shown to the customer. */
+            body: string;
+        };
+        NewRefund: {
+            /** Format: int64 */
+            amount_minor: number;
+            /**
+             * Format: uuid
+             * @description Chosen by the caller, so that a repeated request refunds once.
+             */
+            id: string;
+            method: components["schemas"]["RefundMethod"];
+            /** @description For staff only. */
+            reason?: string;
+            /** @description Shipped items that came back and go into stock again. */
+            restock?: components["schemas"]["ShippedLine"][];
+        };
+        Note: {
+            /** @description Name at the time of writing. */
+            author: string;
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
         };
         OidcLogin: {
             /**
@@ -1586,6 +1719,11 @@ export interface components {
             tax: components["schemas"]["Money"];
             total: components["schemas"]["Money"];
         };
+        /**
+         * @description Emails staff can send again.
+         * @enum {string}
+         */
+        OrderEmail: "confirmation" | "shipped";
         OrderEvent: {
             /** Format: date-time */
             created_at: string;
@@ -1608,6 +1746,16 @@ export interface components {
             /** Format: uuid */
             variant_id?: string | null;
             variant_title: string;
+        };
+        /** @description Everything the order page shows. */
+        OrderPage: components["schemas"]["StaffOrder"] & components["schemas"]["MoneySide"];
+        /** @description Fields staff may change on a placed order; absent = unchanged. */
+        OrderPatch: {
+            /** @description Where the order's emails go. */
+            email?: string | null;
+            shipping_address?: null | components["schemas"]["Address"];
+            /** @description Replaces all tags: up to 20, 1 to 40 characters each, stored in lower case. */
+            tags?: string[] | null;
         };
         Page_Product: {
             items: {
@@ -1733,6 +1881,11 @@ export interface components {
             last_name?: string | null;
             phone?: string | null;
         };
+        /**
+         * @description Who holds the money; `payment_intents.provider`.
+         * @enum {string}
+         */
+        Provider: "stripe" | "paypal";
         PublicShop: {
             currency: string;
             handle: string;
@@ -1787,12 +1940,45 @@ export interface components {
         };
         /** @enum {string} */
         Reason: "received" | "correction" | "order_placed" | "order_cancelled" | "fulfilled" | "restock";
+        Refund: {
+            /** @description Who refunded. */
+            actor: string;
+            amount: components["schemas"]["Money"];
+            /** Format: date-time */
+            created_at: string;
+            /** @description Why it failed or is still pending. */
+            error?: string | null;
+            /** Format: uuid */
+            id: string;
+            method: components["schemas"]["RefundMethod"];
+            reason: string;
+            restocked: components["schemas"]["ShippedLine"][];
+            status: components["schemas"]["RefundStatus"];
+        };
+        /**
+         * @description Where the money goes back to.
+         * @enum {string}
+         */
+        RefundMethod: "original" | "gift_card" | "manual";
+        /** @enum {string} */
+        RefundStatus: "pending" | "succeeded" | "failed";
+        /** @description The most one refund can return, per method. */
+        Refundable: {
+            gift_card: components["schemas"]["Money"];
+            original: components["schemas"]["Money"];
+            provider?: null | components["schemas"]["Provider"];
+            /** @description Paid, less refunded and pending refunds; the limit for `manual`. */
+            total: components["schemas"]["Money"];
+        };
         Register: {
             accepts_marketing?: boolean;
             email: string;
             first_name?: string;
             last_name?: string;
             password: string;
+        };
+        ResendEmail: {
+            email: components["schemas"]["OrderEmail"];
         };
         /**
          * @description Staff roles, ordered: Staff < Admin < Owner.
@@ -1824,6 +2010,27 @@ export interface components {
              */
             quantity: number;
         };
+        /** @description One parcel leaving the building. */
+        Shipment: {
+            carrier?: string | null;
+            /**
+             * Format: uuid
+             * @description Chosen by the caller, so that a repeated request ships once.
+             */
+            id?: string | null;
+            /** @description Absent: everything not shipped yet. */
+            lines?: components["schemas"]["ShippedLine"][] | null;
+            tracking?: string | null;
+        };
+        ShippedLine: {
+            /**
+             * Format: uuid
+             * @description Order line id.
+             */
+            line_id: string;
+            /** Format: int32 */
+            quantity: number;
+        };
         ShopInfo: {
             currency: string;
             handle: string;
@@ -1836,6 +2043,13 @@ export interface components {
             password: string;
             /** @description Shop handle. */
             shop: string;
+        };
+        /** @description An order as staff see it. */
+        StaffOrder: components["schemas"]["Order"] & {
+            /** @description Shipments, oldest first. Empty for orders shipped before shipments were recorded. */
+            fulfillments: components["schemas"]["Fulfillment"][];
+            notes: components["schemas"]["Note"][];
+            tags: string[];
         };
         TaxLine: {
             amount: components["schemas"]["Money"];
@@ -2744,11 +2958,23 @@ export interface operations {
     list_orders: {
         parameters: {
             query?: {
+                /** @description 1 to 250, default 50. */
                 limit?: number | null;
                 /** @description Keyset cursor: last seen order id (newest first). */
                 before?: string | null;
                 financial_status?: null | components["schemas"]["FinancialStatus"];
+                /** @description open | closed | cancelled */
                 status?: string | null;
+                /** @description unfulfilled | partially_fulfilled | fulfilled */
+                fulfillment_status?: string | null;
+                tag?: string | null;
+                customer_id?: string | null;
+                /** @description Placed at or after this moment (RFC 3339). */
+                from?: string | null;
+                /** @description Placed before this moment (RFC 3339). */
+                to?: string | null;
+                /** @description Order number (`1001` or `#1001`), or part of an email, recipient name or SKU. */
+                q?: string | null;
             };
             header?: never;
             path?: never;
@@ -2761,7 +2987,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Order"][];
+                    "application/json": components["schemas"]["StaffOrder"][];
                 };
             };
         };
@@ -2782,8 +3008,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Order"];
+                    "application/json": components["schemas"]["OrderPage"];
                 };
+            };
+        };
+    };
+    update_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            /** @description already shipped */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2818,6 +3082,64 @@ export interface operations {
             };
         };
     };
+    capture_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resend_order_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendEmail"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     fulfill_order: {
         parameters: {
             query?: never;
@@ -2842,6 +3164,113 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ship_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Shipment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            /** @description more than is left, or not open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_order_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewNote"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refund_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRefund"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            /** @description more than can be refunded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -10,7 +10,7 @@ test('Microsoft sign-in lands on orders; an account with no role is refused', as
 
   await signIn({ email: 'alice@corp.test', role: 'Commerce.Admin' });
   await expect(page).toHaveURL(/\/admin\/orders$/);
-  await expect(page.getByTestId('admin-order').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /^#\d+$/ }).first()).toBeVisible();
   await expect(page.getByTestId('me-name')).toHaveText('alice@corp.test');
   await expect(page.getByTestId('shop-name')).toHaveText(shop.shop.name);
   await accessible(page);
@@ -37,18 +37,19 @@ test('staff do not see admin actions, and the API refuses them if called directl
 test('marking an order shipped appears in the audit log with the person’s name', async ({ page, signIn }) => {
   const o = await placeOrder();
   await signIn({ email: 'alice@corp.test', role: 'Commerce.Admin' });
-  const card = page.getByRole('article', { name: `Order ${o.number}` });
-  await expect(card.getByTestId('admin-status')).toContainText('unfulfilled');
-  expect(await card.evaluate((e) => e.scrollHeight <= e.clientHeight + 1), 'card not clipped').toBe(true);
-  await card.getByLabel('Tracking number (optional)').fill('AP123');
-  await card.getByRole('button', { name: 'Mark shipped' }).click();
-  await expect(card.getByTestId('admin-status')).not.toContainText('unfulfilled');
-  await expect(card.getByTestId('ship')).toHaveCount(0);
+  await page.getByRole('link', { name: `#${o.number}` }).click();
+  await expect(page.getByTestId('order-status')).toContainText('unfulfilled');
+  const items = page.getByRole('region', { name: 'Items' });
+  expect(await items.evaluate((e) => e.scrollHeight <= e.clientHeight + 1), 'card not clipped').toBe(true);
+  await page.getByLabel('Tracking number (optional)').fill('AP123');
+  await page.getByRole('button', { name: 'Ship, unpaid' }).click();
+  await expect(page.getByTestId('order-status')).not.toContainText('unfulfilled');
+  await expect(page.getByTestId('ship')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Audit log' }).click();
-  const row = page.getByRole('row').filter({ hasText: `/orders/${o.id}/fulfill` });
+  const row = page.getByRole('row').filter({ hasText: `/orders/${o.id}/fulfillments` });
   await expect(row).toContainText('alice@corp.test');
-  await expect(row).toContainText('Marked an order shipped');
+  await expect(row).toContainText('Shipped items of an order');
   await expect(page.getByRole('row').filter({ hasText: 'Signed in' }).first()).toContainText('alice@corp.test');
   await accessible(page);
 });

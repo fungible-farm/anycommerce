@@ -1,5 +1,6 @@
 # One-command demo: `just demo` (or `docker compose -f compose.demo.yaml up -d --build`).
 #   storefront  http://localhost:${DEMO_PORT:-8000}        Vue 3 + Rust/wasm core, nginx → api
+#   admin       http://localhost:${ADMIN_PORT:-8001}/admin/  Vue staff admin (shop e2e, owner@e2e.test, password in .env.demo)
 #   api docs    http://localhost:${API_PORT:-8080}/docs    Scalar (admin + storefront OpenAPI; not via the storefront)
 #   mailpit     http://localhost:8025                      order emails sent by `worker` (SMTP mailpit:1025)
 # Backend: fungible-farm/commercerack-backend checked out at ${BACKEND_DIR:-../commercerack-backend}.
@@ -84,6 +85,16 @@ services:
     environment:
       API_URL: http://api:8080
       CRK_OWNER_PASSWORD: ${CRK_OWNER_PASSWORD:?run `just demo` (generates .env.demo) or set CRK_OWNER_PASSWORD}
+    depends_on:
+      api: { condition: service_started }
+
+  admin:
+    build:
+      context: .
+      target: admin
+    environment:
+      API_UPSTREAM: http://api:8080
+    ports: ["127.0.0.1:${ADMIN_PORT:-8001}:80"]
     depends_on:
       api: { condition: service_started }
 

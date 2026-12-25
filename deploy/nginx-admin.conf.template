@@ -1,0 +1,25 @@
+# Staff admin for the local demo: static build under /admin/ + the API's admin and media paths.
+# compose.demo.yaml binds it to 127.0.0.1. A public deployment publishes single admin calls instead
+# (docs/admin-plan.md, "Publishing it").
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    absolute_redirect off;
+
+    location = / {
+        return 302 /admin/;
+    }
+
+    location ~ ^/(admin/api|media)/ {
+        client_max_body_size 64m; # image uploads; the API has its own, lower limit
+        proxy_pass ${API_UPSTREAM};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /admin/ {
+        try_files $uri /admin/index.html;
+    }
+}

@@ -1,11 +1,12 @@
 # syntax=docker/dockerfile:1
 # Storefront image: Rust domain core → wasm (wasm-pack, bundler target) → Vite build → nginx.
 # nginx proxies /storefront, /media, /webhooks (+ /healthz) to API_UPSTREAM; never the admin API.
+# `--target admin`: the staff admin instead, for the local demo (compose.demo.yaml).
 
 FROM rust:1-bookworm AS wasm
 RUN rustup target add wasm32-unknown-unknown \
- && curl -sSfL https://github.com/rustwasm/wasm-pack/releases/download/v0.13.1/wasm-pack-v0.13.1-x86_64-unknown-linux-musl.tar.gz \
-    | tar -xz --strip-components=1 -C /usr/local/bin wasm-pack-v0.13.1-x86_64-unknown-linux-musl/wasm-pack
+ && curl -sSfL https://github.com/rustwasm/wasm-pack/releases/download/v0.13.1/wasm-pack-v0.13.1-$(uname -m)-unknown-linux-musl.tar.gz \
+    | tar -xz --strip-components=1 -C /usr/local/bin wasm-pack-v0.13.1-$(uname -m)-unknown-linux-musl/wasm-pack
 WORKDIR /build/wasm-api
 COPY wasm-api/Cargo.toml wasm-api/Cargo.lock ./
 COPY wasm-api/src src
@@ -38,8 +39,23 @@ ENV VITE_SHOP_DOMAIN=$VITE_SHOP_DOMAIN VITE_STRIPE_PUBLISHABLE_KEY=$VITE_STRIPE_
     VITE_SHOP_TAGLINE=$VITE_SHOP_TAGLINE VITE_SHOP_COUNTRY=$VITE_SHOP_COUNTRY
 RUN npx vite build
 
-FROM nginx:alpine
-COPY --from=web /build/frontend-v3/dist /usr/share/nginx/html
+FROM node:22-alpine AS web-admin
+WORKDIR /build/admin
+COPY admin/package.json admin/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY admin ./
+COPY --from=wasm /build/wasm-api/pkg /build/wasm-api/pkg
+RUN npx vite build
+
+FROM nginx:alpine AS admin
+COPY --from=web-admin /build/admin/dist /usr/share/nginx/html/admin
+COPY deploy/nginx-admin.conf.template /etc/nginx/templates/default.conf.template
+ENV API_UPSTREAM=http://api:8080
+EXPOSE 80
+
+# keep last: `docker build .` = the storefront
+FROM nginx:alpine AS storefront
+COPY --from=web / /build/frontend-v3/dist /usr/share/nginx/html
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 ENV API_UPSTREAM=http://api:8080
 EXPOSE 80

@@ -91,10 +91,10 @@ async function call<T>(path: string, body?: unknown, method = 'POST'): Promise<T
 }
 
 /** A guest order, as the storefront places it. */
-export async function placeOrder(email = 'shopper@example.com'): Promise<{ id: string; number: number }> {
+export async function placeOrder(email = 'shopper@example.com', quantity = 1): Promise<{ id: string; number: number }> {
   const product = await call<{ variants: { id: string }[] }>(`/products/${shop.products[0].handle}`, undefined, 'GET');
   const cart = await call<{ id: string }>('/carts');
-  await call(`/carts/${cart.id}/lines`, { variant_id: product.variants[0]!.id, quantity: 1 });
+  await call(`/carts/${cart.id}/lines`, { variant_id: product.variants[0]!.id, quantity });
   await call(`/carts/${cart.id}`, {
     email,
     shipping_address: { first_name: 'Ada', last_name: 'Lovelace', line1: '1 Main St', city: 'Springfield', region: 'IL', postal_code: '62701', country: 'US' },
@@ -102,6 +102,17 @@ export async function placeOrder(email = 'shopper@example.com'): Promise<{ id: s
   const rates = await call<Schemas['RateQuote'][]>(`/carts/${cart.id}/shipping_rates`, undefined, 'GET');
   await call(`/carts/${cart.id}`, { shipping_rate_id: rates[0]!.rate_id }, 'PATCH');
   return call(`/carts/${cart.id}/checkout`);
+}
+
+/** Puts `available` of what `placeOrder` orders on the shelf. */
+export async function stock(page: Page, available: number) {
+  const product = await call<{ variants: { id: string }[] }>(`/products/${shop.products[0].handle}`, undefined, 'GET');
+  expect(await direct(page, 'PUT', `/variants/${product.variants[0]!.id}/inventory`, { available })).toBe(200);
+}
+
+/** Records an offline payment, as staff with the admin role would. */
+export async function payOffline(page: Page, id: string, amount_minor: number) {
+  expect(await direct(page, 'POST', `/orders/${id}/transactions`, { event: { type: 'captured', amount_minor }, reference: 'bank' })).toBe(200);
 }
 
 /** Status of a direct admin API call with the page's own session. */

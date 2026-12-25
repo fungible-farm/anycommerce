@@ -14,6 +14,7 @@ just demo-down     # stop + drop the demo database and .env.demo (just demo-down
 | URL | What |
 |---|---|
 | http://localhost:8000 | storefront (nginx: Vite build, proxies only `/storefront`, `/media`, `/webhooks` → api) |
+| http://localhost:8001/admin/ | staff admin (Vue; sign in with the login below) |
 | http://localhost:8080/docs | Scalar API reference (admin + storefront), on the API's own port |
 | http://localhost:8025 | Mailpit (all outgoing email) |
 | http://localhost:8080 | API directly (admin API is not reachable through the storefront origin) |
@@ -94,3 +95,14 @@ Needs a backend build with `commercerack-payments` mounted (routes `GET/POST /st
    `GET /admin/api/v1/orders/{id}` show `financial_status: paid`.
 
 Never commit keys; use test-mode keys only.
+
+## Admin script (≈5 minutes)
+
+1. On the storefront, order 3 of one product. At the review step, enter the gift card code `just demo` printed: it
+   pays part of the order, so there is money to refund without Stripe.
+2. Open http://localhost:8001/admin/ and sign in (login above). *Orders* lists the new order; find it by email or SKU.
+3. Open it. Under *Ship*, set the quantity to 1 with a carrier and tracking number: 1 of 3 is shipped, and Mailpit
+   shows an email about part of the order.
+4. Add a note and a tag. Both appear on the timeline with your name; the shopper's order page shows neither.
+5. Under *Refund*, give some of the money back to the gift card, then try more than is left: it is refused.
+6. Print the packing slip and the invoice. *Audit log* lists what you just did.

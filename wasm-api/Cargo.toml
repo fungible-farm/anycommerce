@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # rules shared with the server; this rev is also the backend the e2e tests run (just backend-ref)
-commercerack-rules = { git = "https://github.com/fungible-farm/commercerack-backend", rev = "5d07d956356b712100972abdb85aa77f7e76973f" }
+commercerack-rules = { git = "https://github.com/fungible-farm/commercerack-backend", rev = "7ce0040cca52b6ae5e969bffef11194b10429621" }
 iso_currency = "0.7"
 iso_country = "0.1"
 serde = { version = "1", features = ["derive"] }

@@ -10,6 +10,8 @@ declare module 'vue-router' {
     public?: boolean;
     /** Lowest role that may open the page (default: any). */
     role?: Role;
+    /** Without the sidebar (printing). */
+    bare?: boolean;
   }
 }
 
@@ -21,6 +23,8 @@ export function createAdminRouter(history: RouterHistory) {
       { path: '/', redirect: (to) => (to.query.state ? { name: 'sign-in', query: to.query } : { name: 'orders' }) },
       { path: '/sign-in', name: 'sign-in', meta: { title: 'Sign in', public: true }, component: () => import('@/auth/SignInView.vue') },
       { path: '/orders', name: 'orders', meta: { title: 'Orders' }, component: () => import('@/features/orders/OrdersView.vue') },
+      { path: '/orders/:id', name: 'order', props: true, meta: { title: 'Order' }, component: () => import('@/features/orders/OrderView.vue') },
+      { path: '/print/:paper(invoice|packing-slip)', name: 'print', props: true, meta: { title: 'Print', bare: true }, component: () => import('@/features/orders/PrintView.vue') },
       { path: '/audit-log', name: 'audit-log', meta: { title: 'Audit log', role: 'admin' }, component: () => import('@/features/audit/AuditLogView.vue') },
       { path: '/:rest(.*)*', name: 'not-found', meta: { title: 'Page not found' }, component: () => import('@/layout/NotFoundView.vue') },
     ],

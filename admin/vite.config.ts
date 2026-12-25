@@ -21,7 +21,14 @@ export default defineConfig({
     adminSlash,
     vue(),
     // icons are bundled: the admin asks no third party for anything but the staff sign-in
-    ui({ ui: { colors: { primary: 'indigo', neutral: 'slate' } }, icon: { clientBundle: { scan: { globInclude: ['src/**/*.{vue,ts}'] } } } }),
+    ui({
+      ui: {
+        colors: { primary: 'indigo', neutral: 'slate' },
+        // the stock hover fades the button until its label is below WCAG AA contrast
+        button: { compoundVariants: [{ color: 'primary', variant: 'solid', class: 'hover:bg-indigo-700 active:bg-indigo-700 dark:hover:bg-indigo-300 dark:active:bg-indigo-300' }] },
+      },
+      icon: { clientBundle: { scan: { globInclude: ['src/**/*.{vue,ts}'] } } },
+    }),
     wasm(),
   ],
   resolve: {
