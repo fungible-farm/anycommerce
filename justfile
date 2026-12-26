@@ -284,7 +284,7 @@ init: install build
     @echo "  2. Start development: just dev"
     @echo "  3. Or run in Docker: just docker-run"
 
-# ---- demo: Postgres 17 + Mailpit + Rust API + seeded catalog + storefront (compose.demo.yaml) ----
+# ---- demo: Postgres 17 + Rust API + seeded catalog + storefront (compose.demo.yaml) ----
 
 # one command: build + start everything, wait for the seed, print URLs
 # BACKEND_DIR: backend checkout; DEMO_COMPOSE_OVERRIDE: optional extra compose file (e.g. proxy CA for builds)
@@ -305,7 +305,7 @@ demo:
     echo "  storefront   http://localhost:$port"
     echo "  admin        http://localhost:${ADMIN_PORT:-8001}/admin/   (shop e2e · owner@e2e.test · password in .env.demo)"
     echo "  API docs     http://localhost:${API_PORT:-8080}/docs"
-    echo "  mailpit      http://localhost:${MAILPIT_PORT:-8025}"
+    echo "  order events docker compose -f compose.demo.yaml logs worker"
     echo "  script       docs/demo.md · stop: just demo-down"
 
 # stop the demo and drop its database + .env.demo (`just demo-down keep` keeps both)
@@ -317,4 +317,4 @@ demo-down DATA="drop":
 # same demo without Docker: native backend + worker (e2e-backend) + vite preview on :4173
 [group('demo')]
 demo-native: build-wasm e2e-backend
-    cd frontend-v3 && npm run build && echo "storefront http://localhost:4173 · API docs http://localhost:8080/docs · order emails .e2e/mail/*.eml" && npx vite preview --host 127.0.0.1 --port 4173
+    cd frontend-v3 && npm run build && echo "storefront http://localhost:4173 · API docs http://localhost:8080/docs · order events .e2e/worker.log" && npx vite preview --host 127.0.0.1 --port 4173

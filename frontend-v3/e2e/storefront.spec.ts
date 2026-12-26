@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const fx = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/catalog.json', import.meta.url)), 'utf8'));
@@ -20,20 +19,8 @@ const ilTax = fx.tax_rates[0];
 /** Owner login for admin calls: the demo's generated password (CRK_OWNER_PASSWORD), else the fixture's. */
 const ownerPassword = process.env.CRK_OWNER_PASSWORD || fx.owner.password;
 
-/** Mail sent by `commercerack worker`: Mailpit's API when MAILPIT_URL is set (`just demo`), else the
- *  `.eml` files of CRK_SMTP_URL=file://… (scripts/e2e-backend.sh). Each entry: headers + body text. */
-const mailDir = process.env.E2E_MAIL_DIR ?? fileURLToPath(new URL('../../.e2e/mail', import.meta.url));
-async function mails(): Promise<string[]> {
-  const mailpit = process.env.MAILPIT_URL;
-  if (mailpit) {
-    const r = await fetch(`${mailpit}/api/v1/messages?limit=200`);
-    const { messages } = (await r.json()) as { messages: { Subject: string; To: { Address: string }[] }[] };
-    return messages.map((m) => `To: ${m.To.map((t) => t.Address).join(', ')}\nSubject: ${m.Subject}`);
-  }
-  return existsSync(mailDir)
-    ? readdirSync(mailDir).filter((f) => f.endsWith('.eml')).map((f) => readFileSync(join(mailDir, f), 'utf8'))
-    : [];
-}
+/** Log of `commercerack worker` (scripts/e2e-backend.sh): without an event bus it logs every order event. */
+const workerLog = process.env.E2E_WORKER_LOG ?? fileURLToPath(new URL('../../.e2e/worker.log', import.meta.url));
 
 const shopper = {
   email: 'shopper@example.com', first: 'Ada', last: 'Lovelace', line1: '1 Main St', city: 'Springfield',
@@ -217,17 +204,20 @@ test('full checkout: contact → shipping rate → tax → place order → confi
   await expect(page.getByTestId('order-total')).toHaveText(usd(total));
 });
 
-test('placing an order sends the confirmation email (worker → SMTP)', async ({ page }) => {
+test('placing an order publishes order.created (checkout → outbox → worker)', async ({ page }) => {
+  test.skip(!existsSync(workerLog), `no worker log at ${workerLog} (Docker demo: docker compose logs worker)`);
   await addToCart(page, rope.handle, 1);
-  await toReview(page, { email: 'mail-check@example.com' });
+  await toReview(page, { email: 'event-check@example.com' });
   await page.getByRole('button', { name: 'Place order' }).click();
-  const number = await page.getByTestId('order-number').textContent();
-  await expect
-    .poll(async () => (await mails()).some((m) => m.includes('mail-check@example.com') && m.includes(`#${number}`)), {
-      timeout: 15_000,
-      message: `order #${number} email in ${process.env.MAILPIT_URL ?? mailDir}`,
-    })
-    .toBe(true);
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]+$/);
+  const cartId = page.url().split('/').pop();
+  const { id } = await (
+    await page.request.get(`/storefront/api/v1/carts/${cartId}/order`, { headers: { 'x-shop-domain': fx.shop.domain } })
+  ).json();
+  const events = () => readFileSync(workerLog, 'utf8').split('\n').filter((line) => line.includes(id));
+  await expect.poll(() => events().some((line) => line.includes('order.created')), { timeout: 15_000 }).toBe(true);
+  // ids only: no personal data leaves with an event
+  expect(readFileSync(workerLog, 'utf8')).not.toContain('event-check@example.com');
 });
 
 test('no shipping rate for the address: "we don\'t ship there", no way forward; a covered country quotes', async ({ page }) => {

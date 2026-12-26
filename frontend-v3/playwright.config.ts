@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 // Backend must already be up (just e2e-backend). The app is served by `vite preview`,
 // which proxies /storefront → API_UPSTREAM (default http://localhost:8080).
 // E2E_BASE_URL: test an already running storefront instead (e.g. `just demo`: http://localhost:8000, with
-// MAILPIT_URL=http://localhost:8025 and CRK_OWNER_PASSWORD from .env.demo).
+// CRK_OWNER_PASSWORD from .env.demo).
 const port = Number(process.env.E2E_WEB_PORT ?? 4173);
 const external = process.env.E2E_BASE_URL;
 // @playwright/test is pinned to the preinstalled playwright; override the browser binary if needed.
