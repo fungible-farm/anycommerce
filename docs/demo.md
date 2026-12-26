@@ -8,7 +8,7 @@ on the Rust CommerceRack API. Synthetic data only (`frontend-v3/e2e/fixtures/cat
 ```sh
 git clone --recurse-submodules https://github.com/PromptExecution/ecommerce && cd ecommerce
 just at <branch>   # only to try work that is not merged yet
-just demo          # postgres:17 + mailpit + api + worker (migrate, bootstrap) + seed + storefront, prints URLs
+just demo          # postgres:17 + api + worker (migrate, bootstrap) + seed + storefront, prints URLs
 just demo-down     # stop + drop the demo database and .env.demo (just demo-down keep: keep both)
 ```
 
@@ -17,7 +17,6 @@ just demo-down     # stop + drop the demo database and .env.demo (just demo-down
 | http://localhost:8000 | storefront (nginx: Vite build, proxies only `/storefront`, `/media`, `/webhooks` → api) |
 | http://localhost:8001/admin/ | staff admin (Vue; sign in with the login below) |
 | http://localhost:8080/docs | Scalar API reference (admin + storefront), on the API's own port |
-| http://localhost:8025 | Mailpit (all outgoing email) |
 | http://localhost:8080 | API directly (admin API is not reachable through the storefront origin) |
 
 Admin login (synthetic shop): shop `e2e`, `owner@e2e.test`, and a password `just demo` generates on first run
@@ -26,8 +25,8 @@ Admin login (synthetic shop): shop `e2e`, `owner@e2e.test`, and a password `just
 Behind a TLS-intercepting proxy, image builds need its CA: put a compose file that adds it to the `setup`,
 `api`, `worker` and `storefront` builds in `DEMO_COMPOSE_OVERRIDE=/path/override.yaml just demo`.
 
-Check the running demo end to end (the same Playwright suite, against the nginx image and Mailpit):
-`set -a; . ./.env.demo; set +a; cd frontend-v3 && E2E_BASE_URL=http://localhost:8000 MAILPIT_URL=http://localhost:8025 npx playwright test`.
+Check the running demo end to end (the same Playwright suite, against the nginx image):
+`set -a; . ./.env.demo; set +a; cd frontend-v3 && E2E_BASE_URL=http://localhost:8000 npx playwright test`.
 
 No Docker? `just demo-native` runs the same backend natively (`e2e-backend`: local Postgres on 127.0.0.1:5432)
 and serves the build with `vite preview` on http://localhost:4173 (API docs on :8080/docs).
@@ -62,15 +61,15 @@ and serves the build with `vite preview` on http://localhost:4173 (API docs on :
    (the cart id is the guest's capability). The cart badge is back to 0. Go home: a bar says *Order #1001 is
    awaiting payment* and links back to it (kept in `localStorage` until the order page sees it paid; with Stripe
    the order page offers *Pay now*, so "Pay later" or a reload mid-payment never strands the order).
-7. **Order email** (15 s). Open Mailpit (http://localhost:8025): *Demo Pet Shop: order #1001 confirmed* is there. Checkout wrote an
-   `order.created` event to the outbox in the same transaction; the `worker` service (`commercerack worker`)
-   relayed it to the job queue and sent it over SMTP to Mailpit. Step 8's fulfill sends *shipped* the same way.
-   (`just demo-native` writes the mails as `.eml` files to `.e2e/mail/` instead.)
+7. **Order events** (15 s). `docker compose -f compose.demo.yaml logs worker` shows `order.created` with ids only.
+   Checkout wrote it to the outbox in the same transaction and the `worker` service (`commercerack worker`) relayed
+   it. In production it goes to EventBridge, and an email sender of its own reacts to it; the demo has no bus, so no
+   email goes out. (`just demo-native` logs to `.e2e/worker.log`.)
 8. **Admin API via Scalar** (60 s). http://localhost:8080/docs → `POST /admin/api/v1/auth/login`
    `{"shop":"e2e","email":"owner@e2e.test","password":"<from .env.demo>"}` → copy `token` → *Authorize*
    (Bearer). `GET /admin/api/v1/orders` shows the order; `POST /orders/{id}/transactions` records a manual
    payment (`financial_status` → `paid`), `POST /orders/{id}/fulfill` fulfills it; reload the confirmation page
-   (the awaiting-payment bar is gone; Mailpit has *payment received* and *shipped*).
+   (the awaiting-payment bar is gone; the worker log has `order.paid` and `order.fulfilled`).
    `GET /shipping_zones`, `/tax_rates` show what the seed created.
 
 ## Stripe test mode (optional)
@@ -102,8 +101,7 @@ Never commit keys; use test-mode keys only.
 1. On the storefront, order 3 of one product. At the review step, enter the gift card code `just demo` printed: it
    pays part of the order, so there is money to refund without Stripe.
 2. Open http://localhost:8001/admin/ and sign in (login above). *Orders* lists the new order; find it by email or SKU.
-3. Open it. Under *Ship*, set the quantity to 1 with a carrier and tracking number: 1 of 3 is shipped, and Mailpit
-   shows an email about part of the order.
+3. Open it. Under *Ship*, set the quantity to 1 with a carrier and tracking number: 1 of 3 is shipped.
 4. Add a note and a tag. Both appear on the timeline with your name; the shopper's order page shows neither.
 5. Under *Refund*, give some of the money back to the gift card, then try more than is left: it is refused.
 6. Print the packing slip and the invoice. *Audit log* lists what you just did.

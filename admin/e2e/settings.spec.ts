@@ -1,14 +1,11 @@
 // Phase 3 acceptance (docs/admin-plan.md): settings and promotions.
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { components } from '../src/api/schema';
-import { accessible, expect, placeOrder, shop, storefront, test } from './fixtures';
+import { accessible, expect, shop, storefront, test } from './fixtures';
 
 type Cart = components['schemas']['Cart'];
 const alice = { email: 'alice@corp.test', role: 'Commerce.Admin' } as const;
 const olga = { email: 'olga@corp.test', role: 'Commerce.Owner' } as const;
-const MAIL = fileURLToPath(new URL('../../.e2e/mail', import.meta.url));
 
 /** A cart with one of the shop's first product. */
 async function cart(quantity = 1): Promise<Cart> {
@@ -150,7 +147,7 @@ test('a revoked API key stops working on its next request', async ({ page, signI
   expect((await request.get('/admin/api/v1/me', { headers })).status()).toBe(401);
 });
 
-test('an edited email is used for the next order', async ({ page, signIn }) => {
+test('an edited email is previewed and kept', async ({ page, signIn }) => {
   const mark = `Cheers-${Date.now()}`;
   await signIn(alice);
   await open(page, 'Emails');
@@ -165,9 +162,9 @@ test('an edited email is used for the next order', async ({ page, signIn }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status')).toContainText('The next email uses it');
   await accessible(page);
-  const order = await placeOrder();
-  const sent = () => readdirSync(MAIL).filter((f) => f.endsWith('.eml')).map((f) => readFileSync(`${MAIL}/${f}`, 'utf8'));
-  await expect.poll(() => sent().some((m) => m.includes(`Subject: ${mark} ${order.number}`) && m.includes('Dear Ada,')), { timeout: 20_000 }).toBe(true);
+  // kept by the API, not only on screen; that the sender uses it is tested in the backend (crates/jobs)
+  await page.reload();
+  await expect(page.getByLabel('Subject')).toHaveValue(`${mark} {{ order.number }}`);
   await page.getByRole('button', { name: 'Use the built-in wording' }).click();
   await expect(page.getByRole('status')).toContainText('built-in');
 });

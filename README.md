@@ -41,7 +41,7 @@ CI (`.github/workflows/e2e.yml`) runs them against the backend commit pinned in 
 ## Demo
 
 ```sh
-just demo             # Docker: postgres:17, mailpit, api, seed, storefront → http://localhost:8000
+just demo             # Docker: postgres:17, api, seed, storefront → http://localhost:8000
 just demo-down
 just demo-native      # without Docker (local Postgres)
 ```
